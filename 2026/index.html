@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#090a12" />
+<title>ShitBot Wrapped</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #090a12;
+    --p: #1ed760;
+    --s: #a855f7;
+    --soft: #c4ffd6;
+    --glass: rgba(255, 255, 255, 0.075);
+    --border: rgba(255, 255, 255, 0.16);
+    --muted: #b6bccf;
+    --dim: #7f87a2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    position: fixed; inset: 0;
+    background: #04050a;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #app {
+    position: relative;
+    width: 100%; max-width: 460px;
+    height: 100dvh; max-height: 940px;
+    background: var(--bg);
+    overflow: hidden;
+    overflow-x: clip;
+    display: flex; flex-direction: column;
+    transition: background 0.5s ease;
+  }
+  @media (min-width: 500px) {
+    #app { border-radius: 28px; box-shadow: 0 24px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.08); height: min(94dvh, 880px); }
+  }
+
+  /* Animated ambient neon blobs */
+  .glow {
+    position: absolute; border-radius: 50%; filter: blur(78px); opacity: 0.42;
+    pointer-events: none; transition: background 0.65s ease, transform 0.8s ease;
+  }
+  .glow-1 { width: 320px; height: 320px; top: -90px; left: -80px; background: var(--p); }
+  .glow-2 { width: 340px; height: 340px; bottom: -110px; right: -90px; background: var(--s); }
+  .rings {
+    position: absolute; right: -110px; top: -40px; width: 320px; height: 320px;
+    border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--p) 25%, transparent);
+    box-shadow: 0 0 0 36px color-mix(in srgb, var(--p) 8%, transparent), 0 0 0 72px color-mix(in srgb, var(--p) 4%, transparent);
+    pointer-events: none; transition: all 0.6s ease;
+  }
+
+  /* Story progress bars */
+  .progress-wrap {
+    position: relative; z-index: 20;
+    display: flex; gap: 4px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 8px;
+  }
+  .p-seg {
+    flex: 1; height: 3.5px; border-radius: 99px;
+    background: rgba(255, 255, 255, 0.22); overflow: hidden;
+  }
+  .p-fill {
+    height: 100%; width: 0%; background: #fff; border-radius: 99px;
+  }
+  .p-seg.done .p-fill { width: 100%; background: var(--p); }
+  .p-seg.active .p-fill { width: 100%; background: #fff; transition: width var(--dur, 7s) linear; }
+
+  /* Header row */
+  .top-bar {
+    position: relative; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 18px 8px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--p) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--p) 58%, transparent);
+    color: var(--soft);
+  }
+  .ctrl-btn {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16);
+    color: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700;
+    cursor: pointer; z-index: 30;
+  }
+
+  /* Slide stage */
+  #stage {
+    position: relative; z-index: 10;
+    flex: 1; display: flex; flex-direction: column; justify-content: center;
+    padding: 8px 20px 14px; overflow: hidden;
+  }
+  .slide-enter {
+    animation: slideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.84); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes pulseGlow {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 18px color-mix(in srgb, var(--p) 60%, transparent)); }
+    50% { transform: scale(1.06); filter: drop-shadow(0 0 32px color-mix(in srgb, var(--p) 90%, transparent)); }
+  }
+
+  /* Typography */
+  .kicker { font-size: clamp(16px, 4.4vw, 20px); font-weight: 900; color: var(--muted); letter-spacing: 0.02em; text-transform: uppercase; }
+  .h1 { font-size: clamp(26px, 7.2vw, 34px); font-weight: 900; line-height: 1.05; margin: 4px 0 14px; letter-spacing: -0.02em; }
+  .accent { color: var(--p); }
+  .sec { color: var(--s); }
+
+  /* Glass Cards */
+  .card {
+    background: var(--glass);
+    border: 1.5px solid color-mix(in srgb, var(--p) 45%, rgba(255,255,255,0.12));
+    border-radius: 22px; padding: 16px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    position: relative; overflow: hidden;
+  }
+  .card.sec-border { border-color: color-mix(in srgb, var(--s) 48%, rgba(255,255,255,0.12)); }
+  .card-accent::before {
+    content: ""; position: absolute; top: 0; left: 16px; width: 52px; height: 4px;
+    border-radius: 0 0 4px 4px; background: var(--p);
+  }
+  .card.sec-border.card-accent::before { background: var(--s); }
+
+  .hero-num {
+    font-size: clamp(62px, 18vw, 88px); font-weight: 900; line-height: 1;
+    color: var(--p); letter-spacing: -0.04em;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+  .kpi-emoji { font-size: 28px; margin-bottom: 6px; display: block; }
+  .kpi-val { font-size: clamp(22px, 6vw, 28px); font-weight: 900; line-height: 1.1; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 3px; font-weight: 600; }
+  .kpi-lbl { font-size: 10.5px; font-weight: 900; letter-spacing: 0.06em; color: var(--p); margin-top: 8px; text-transform: uppercase; }
+  .card.sec-border .kpi-lbl { color: var(--s); }
+
+  /* Bars chart */
+  .chart { display: flex; align-items: flex-end; gap: 5px; height: 135px; padding-top: 22px; border-bottom: 1px solid rgba(255,255,255,0.16); }
+  .chart.dense { gap: 2.5px; height: 125px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; position: relative; }
+  .bar-val { font-size: 9.5px; font-weight: 800; color: var(--muted); margin-bottom: 3px; }
+  .bar-col.hi .bar-val { color: var(--soft); font-size: 10.5px; }
+  .bar-body {
+    width: 100%; border-radius: 5px 5px 2px 2px;
+    background: color-mix(in srgb, var(--s) 68%, transparent);
+    transform-origin: bottom; transform: scaleY(0);
+    animation: barGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation-delay: var(--d, 0ms);
+  }
+  .bar-col.hi .bar-body {
+    background: var(--p);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--p) 70%, transparent);
+  }
+  @keyframes barGrow { to { transform: scaleY(1); } }
+  .chart-labels { display: flex; gap: 5px; margin-top: 6px; }
+  .chart-labels.dense { gap: 2.5px; }
+  .chart-lbl { flex: 1; text-align: center; font-size: 9.5px; font-weight: 700; color: var(--dim); }
+  .chart-lbl.hi { color: var(--p); font-weight: 900; }
+
+  /* List rows */
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .ms-row {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--glass); border: 1px solid var(--border); border-radius: 16px; padding: 10px 13px;
+  }
+  .ms-badge {
+    min-width: 62px; text-align: center; padding: 6px 8px; border-radius: 12px;
+    font-weight: 900; font-size: 15px; color: var(--p);
+    background: color-mix(in srgb, var(--p) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--p) 55%, transparent);
+  }
+  .ms-row:nth-child(even) .ms-badge {
+    color: var(--s); background: color-mix(in srgb, var(--s) 18%, transparent);
+    border-color: color-mix(in srgb, var(--s) 55%, transparent);
+  }
+
+  /* Record cards */
+  .rec-card { padding: 13px 15px; }
+  .rec-head { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.06em; color: var(--p); text-transform: uppercase; }
+  .card.sec-border .rec-head { color: var(--s); }
+  .rec-big { font-size: clamp(22px, 6.2vw, 27px); font-weight: 900; margin-top: 5px; line-height: 1.08; }
+  .rec-who { font-size: 15px; font-weight: 800; color: var(--soft); margin-top: 3px; }
+  .rec-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Split bar */
+  .split-bar { height: 14px; border-radius: 99px; background: var(--s); overflow: hidden; margin: 10px 0 8px; }
+  .split-fill { height: 100%; background: var(--p); border-radius: 99px; transition: width 0.8s cubic-bezier(0.22,1,0.36,1); }
+
+  /* Aura hero */
+  .aura-box { text-align: center; padding: 20px 16px; }
+  .aura-emoji { font-size: 68px; display: inline-block; animation: pulseGlow 2.4s ease-in-out infinite; }
+  .aura-title { font-size: clamp(20px, 5.8vw, 25px); font-weight: 900; color: var(--p); margin-top: 10px; line-height: 1.12; }
+  .aura-tag { font-size: 14px; font-weight: 700; margin-top: 8px; }
+  .aura-quote { font-size: 13.5px; font-style: italic; color: var(--soft); margin-top: 8px; line-height: 1.35; }
+
+  /* Podium */
+  .podium-wrap { display: flex; align-items: flex-end; gap: 8px; height: 225px; margin: 12px 0; }
+  .pod-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .pod-name { font-weight: 900; font-size: 15px; text-align: center; }
+  .pod-cnt { font-weight: 900; font-size: 14px; margin: 2px 0 7px; }
+  .pod-pillar {
+    width: 100%; border-radius: 16px 16px 10px 10px; padding: 10px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.09); border: 1.5px solid rgba(255,255,255,0.28);
+    transform-origin: bottom; animation: barGrow 0.75s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  .pod-1 .pod-pillar { height: 152px; border-color: #ffd43b; background: rgba(255,212,59,0.16); animation-delay: 240ms; }
+  .pod-2 .pod-pillar { height: 120px; border-color: #c0c8da; animation-delay: 120ms; }
+  .pod-3 .pod-pillar { height: 96px; border-color: #cd7f32; animation-delay: 0ms; }
+
+  /* Quick jump footer nav */
+  .bottom-nav {
+    position: relative; z-index: 30;
+    padding: 6px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .jump-row {
+    display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding: 2px;
+    scrollbar-width: none;
+  }
+  .jump-row::-webkit-scrollbar { display: none; }
+  .jump-pill {
+    flex-shrink: 0; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.07); color: #e2e6f3;
+    border-radius: 999px; padding: 5px 11px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+  }
+  .jump-pill.active { background: var(--p); color: #05080b; border-color: var(--p); }
+  .hint { font-size: 11px; color: rgba(255,255,255,0.42); font-weight: 600; letter-spacing: 0.04em; }
+
+  /* Lock screen */
+  .lock-screen {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 32px; z-index: 20;
+  }
+
+  /* Heatmap (GitHub style 53 cols x 7 rows) */
+  .hm-grid {
+    display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column;
+    gap: 2.5px; width: 100%; aspect-ratio: 53 / 8.5;
+  }
+  .hm-cell { border-radius: 2px; background: rgba(255,255,255,0.08); }
+  .hm-cell.empty { background: transparent; }
+  .hm-cell.l1 { background: rgba(30, 215, 96, 0.28); }
+  .hm-cell.l2 { background: rgba(30, 215, 96, 0.55); }
+  .hm-cell.l3 { background: rgba(30, 215, 96, 0.82); }
+  .hm-cell.l4 { background: #1ed760; box-shadow: 0 0 6px rgba(30,215,96,0.9); }
+  .hm-months { display: flex; justify-content: space-between; font-size: 9px; font-weight: 800; color: var(--dim); margin-top: 5px; }
+
+  /* Race SVG line drawing */
+  .race-line {
+    fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 800; stroke-dashoffset: 800;
+    animation: drawRace 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes drawRace { to { stroke-dashoffset: 0; } }
+  .race-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+  .race-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    font-size: 12px; font-weight: 800;
+  }
+  .race-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Sacred Holidays rows */
+  .hol-row {
+    display: flex; align-items: center; gap: 10px; padding: 7px 11px;
+    border-radius: 14px; background: rgba(255,255,255,0.065); border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  /* Interactive Quiz */
+  .quiz-box { display: flex; flex-direction: column; gap: 10px; }
+  .quiz-q { font-size: 14px; font-weight: 800; line-height: 1.3; margin-bottom: 8px; }
+  .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .quiz-opt {
+    padding: 11px 10px; border-radius: 14px; font-size: 13px; font-weight: 800; color: #fff;
+    background: rgba(255,255,255,0.09); border: 1.5px solid rgba(255,255,255,0.2);
+    cursor: pointer; transition: all 0.2s ease; text-align: center;
+  }
+  .quiz-opt:active { transform: scale(0.96); }
+  .quiz-opt.correct { background: rgba(30,215,96,0.28); border-color: #1ed760; color: #c4ffd6; }
+  .quiz-opt.wrong { background: rgba(255,46,99,0.26); border-color: #ff2e63; color: #ffc6d5; opacity: 0.85; }
+  .quiz-opt.dimmed { opacity: 0.45; }
+  .quiz-fb { font-size: 12px; font-weight: 800; margin-top: 7px; min-height: 16px; color: var(--soft); }
+  .cta-btn {
+    width: 100%; padding: 12px 16px; border-radius: 16px; border: none;
+    background: linear-gradient(135deg, var(--p), var(--s)); color: #06080d;
+    font-size: 14px; font-weight: 900; letter-spacing: 0.02em; cursor: pointer;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--p) 38%, transparent);
+  }
+  .cta-btn:active { transform: scale(0.98); }
+
+  /* Duel Modal overlay */
+  #duelModal {
+    position: absolute; inset: 0; z-index: 70;
+    background: rgba(7, 8, 15, 0.94);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    display: none; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 16px) 18px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  #duelModal.open { display: flex; animation: slideIn 0.25s ease both; }
+  .duel-pickers { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin: 12px 0; }
+  .duel-sel {
+    width: 100%; padding: 10px 10px; border-radius: 14px; font-size: 14px; font-weight: 900;
+    color: #fff; background: rgba(255,255,255,0.1); border: 1.5px solid rgba(255,255,255,0.25);
+    outline: none; text-align: center;
+  }
+  .duel-sel option { background: #121424; color: #fff; }
+  .duel-row {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+    padding: 9px 12px; border-radius: 14px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .duel-v { font-size: 15px; font-weight: 900; }
+  .duel-v.left { text-align: left; }
+  .duel-v.right { text-align: right; }
+  .duel-v.win { color: #1ed760; }
+  .duel-lbl { font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; text-align: center; }
+
+  #confetti { position: absolute; inset: 0; pointer-events: none; z-index: 22; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="glow glow-1"></div>
+  <div class="glow glow-2"></div>
+  <div class="rings"></div>
+  <canvas id="confetti"></canvas>
+
+  <div class="progress-wrap" id="progress"></div>
+  <div class="top-bar" id="topbar" style="display:none;">
+    <div class="pill" id="badge">SHITBOT WRAPPED</div>
+    <button class="ctrl-btn" id="pauseBtn" type="button">⏸</button>
+  </div>
+
+  <div id="stage">
+    <div class="lock-screen" id="statusBox">
+      <div style="font-size:56px;margin-bottom:14px;">🔐</div>
+      <div style="font-size:22px;font-weight:900;">Déchiffrement AES-256...</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px;">Vérification de la clé locale dans le lien</div>
+    </div>
+  </div>
+
+  <div id="duelModal"></div>
+
+  <div class="bottom-nav" id="bottomNav" style="display:none;">
+    <div class="jump-row" id="jumpRow"></div>
+    <div class="hint">← Tap gauche / droite • Maintenir pour pause →</div>
+  </div>
+</div>
+
+<script>
+window.__WRAPPED_BLOB__ = {"iv":"2EvcQ_09NwUcXxm2","ct":"Cwa8vF8WzVxYEtv2G7By9yM3tY6pCi7RszNCj168mpma9KM9o3TBONqbxPXI0sUJscjw0QizyKKBiFP6qpnYyrlc3VOZRDIUY9cp-5d5aVG9I-YEEDhiXiqGR8P_AoQB2n3RwzvRC2M81LMuCcptGhDESz0EYn4dL9NUIwZt3RgH6N5ABXWQ0upfIZWMdFF8aLvTRpuLoXvRPQ1oXAhda71cMfaekxS7LxGn7HGq3DpAGDrVfOyYNJNyDcWJsUw-kxG4lsERwznYgLdBMM557NWYz_BZkya8LsirbB1Halj2t_yex8xc5mBPC2B7lkvzvzu6UflEq6WPG-5Q3xlerlTEh1pCjxsPboJ3RToqzHTwSRE3fhx6MY7dziOR5h5k4rAnCrmintAdWJuauDJIsqAbpjzbj6QIzzkO1lkkwKNzsZK2H7EVfCY9Y3HRYMHKcGXX3Ovf58BvCdQG299sUw1iEDGKfY_-QnxI_76AoDTWaqEXIxbHvtLjo4noBuw0eGvM1BK1-QM4_DD1pLX8P7q0ws9iYiIechoYx3kI0lxqlQY5u1u1fdN70SRFY5FM34yc10r7BUQRg_lxDKz_TbOv6DiZLtxqG3HGAbSwoNSXi5LpmMNq3IVJ_HUIy8fa2iSDLqHHPKQlL9WbOVYwp19eNejop7Wg6MldH1mfs0fRHuiHCCqRse4ptq5lWM7N2OkpbTc2-4IB1ttLYSE_Ox2Df0Raz-5TjK-NBt2xk9warShT0o7U33sP4cmymnwo2qrOgEF4bml4k-1YsNN7vu9_gMgkheIkCbPosiliYT_TNz7s4iSKVmedNJeKrYFRT5y-8HfTWK7v0W4HdCqkoRAjTR-qi4Iq8VejJJg2sLZSqUlZcZluHz6GhZbztaH0kTloTUhdH87XC4KEWXGsDmBX0XG1vsXFRI9TsnCl86JvJ1VDTgkOfO8BpeCIfUU-a-Nx4R9QRSD7o8mi1k-_dhoL4xxta34Let8bwbm4G1tfRhlZQijS7XG6cVmdlivFCNRWWP6Y_29C_QRDfwSpIu3IsYzUeVb8STCdPipZUuMdl0Wx6h_kXR8Zo-GsJdw7_5StYBcYpF_jNdUFqqjvIZfQxqmvx3GH5hqIeLeTWr0wf3gaIMuBSGHrtL-E0KGLrH1-WAMVbxYcnBqzSsue_VEIVJ7nSFVgHXgCkDjY-Na2qyTLgi-WfLXDK80ZCNcqom7vwXyrumV9-E5hejO95eXD5IEvPk_j8h-RyiqmlvmauhEspk9yB03rPwYFPri05EMPmyCsNNob6_t6mYTAIT7hPSLZ-5wOTpO-OlWrr-gnJ9maCpGtQ-PAG07mxIL508ZOQHD16_-2fl4V-PE2cCyYr1YBPtHLqQdzeg86dKxMldem2-QKIFzsV92LGlX6-fgk6lJHPruh8OfNHMEHhmXTc1DTJjz9iU7xucLg86XtpyUzCmeBQODvxV_TekfslyE4j9wQy6xBRHCRYWxIlj8JluWC8w8JcRLpIyWfGRJhvc45auW28EkScDVut-68-6TPsc_BhjbHpwt8yKcHKkOQnZioHvNjynUeCg2GkCE1YeE7Aq1DHNEke7oXFcTfkd1J5E-IVJRzdRN6vSa3L8EqzU-Zp3CU6nfN_25Jq5_sMncqtlJ0KC6EjxGc3VyOLA-LnarDFwl9819SCpQ73a1B-JRnT1pbK9JszB8qNdmQ0Z_BcpUlE55dgRGHBaeyXaCiQMXf81Ur-31xC9JQOpq6MhMaHNhWzU1a0lkh0RS-FJSn9imMLJBvgbLSrZjg79_kMhyQkLlUysf0UtAshgnXm_2AMkkCc-joD0NJ1Qp0tFJJ_qfnL9BZS0t4_WghCNrIsAgOOfBEA3xtfW4Tp5RmrAS3unmLtuRJ2zHHugg-TV1cLBr_hjH6vEFn2P1ynBg8mfjJFZQ5MKYcgpNkTGy3Ho6HW5B15ABehkpZsgr6bzLHJ7TXb_dla7nkf6spyiYM0J3SC-5HDmLgn4ExGdtSJgiHI8vgHfwxSCDC54aaoKBgGoAjcz9u8AUGCsQaJUVL8DgkIaVW0dNZt5vdXnXFhUycV9QZzRPseyUNmnJvwjHKP28lyVgEZkM453GUUCkuY2CP3BTXzG9PqeL5U84LpLqW4BS0aZ_jpKTfkxdarZp25nRhuDeWFI8_wlnchb4NP8aH-knVOsuWERfY64lnwaE0AGrgNBljOspKPNcwDwurzsy4TeMzOHPmpto_7i9npfQgBpQtDSW3qw18elADcnITWhShtvh1AhfmKzrPgNdtFHfnDJ7OixRMxbFhcp6SDzyyqgeVvIBotgZusKndgCDq_uaYRgyfvVYWD99JnvL8iYpBomP8eLEVKEasZLqu5m8Q_3VlPko6vB6nuz1rkhJzI3YC1wnOLPnq77NbDgPvuTo_r02KzpkBdcJy5vr91aUYFd0gQwsbXlavAe1abLY8hZhY3XeN0m5VTrphIPlKt0vueUmovZuzDMgDPrI4F7RskaEQjlRarZELOx7Jz1gtQ_visXZHEba9HExAO9HMVLGmClpr6IROHMtXX0ZEokBpQUdRDwdO21zYjECEqwDgAlaoIOyT2FZbmYEGgLk6O_9aFSF1_FYl14cDafV9rjiUjppgvh6NwKKG_FnG14t3xb8wujNBZg-str1kee2oggTwC8ih9BgjyAo-uKjqoHMhxw8RpURDmrHR1hFTWr1fSkXe2ENTGby7YWnopiZONpDzN5Y8EgXKhf8pdbq9fQcmYX1b89hdGRAP60Z0qVEs4tfc_ehFeNU0LR2425wB1g93auDWe-glDt9H8qfhnARi4zCXRgIpHfQ6IIk3t-UdccB6hsenVL0YjutG0QkuryBap2ue3I1Bzf8WEVHwnI3-YXnVTu4v1Lh9IWR6EhMXMkNPnqzLz8zmFcVNXWgKOrOsooYOFg5oz_mIO4XEFq_F56Bo3t9xuhq_7lAb32OYdpqAZuiT751vFk4G006U8HW1tJBwM5XjXK4e1bnCXmaOdV-m-xiaUlugsqQX27iC0Wft6R0EZvKc4F8X0NmR9rVnxQIHdVUcqzbAEvUDd-rSRFdiGeZaR7P7x630Z11_RG--lDNCuSkmawRl2uKJVZSdlcxzyPBJREHIhVuy__eWszOKJ4ywMPKH0icaJAMI4XUrJn07NMgIRguI2BvqjtcPc9lvXDYqAXNpGmWD4RKqsIYkwGfVRGSXkHn7Q8BcN8XTa6q0dX13DNbd8voDy6qcoMMC-4AJKRYbyaG5S1ApvJuxzw9A3oRGbnq-re3xZj13HS75_F9hBQJqmVLn6jIHsZomgXjz1zhZOi5A-6aPWsydU1OjhYyolcXRC627qIrrsvUugn0TagEz3QuAPytHUZ85Ouy85gpc32-LuxpAi_z8heXrRv5xcaZGlfDtoP7Zv34-4PJVnlB2qRrI8iUhhOMTRIyiVeptbqYJcdN8Uz1aXUoPmXFSDWpwyxerUwvi_nW_UEoxJJIffZ4ciwQ5kUIJWzm0Pl0WaTIhhlcxy2ADSh-Lm7QdHwEQ2eRPUMezNOGNHz7YmEjUbKaAGZ1xpLAD9ukznHX-aTGOZwY5ax_GETOmnT4xVER4JskyROPM4BWDvyIUivSybQ9jm4KpeufNgdLHFixfdXbtlA3seRpIIbkCTniiIXcKQ7MH49lRfrQy6CyaU6swfEDdJHU84aZwC_k9Fujd0350NJHWqbhQawLVDzucKulgsP7Aw8nVyF6Z6mfsPs8TB8tjihMSYw_HGUvj_ulbEq08mK87sIds7sPWL-bouODxvYy4M-8TFtRtnKiRszILmdJOhXRXD8PxN3cbZIhGTEyqXzlMeOc2oMSVkwxG8tFZv7-kwRbSfLjF3aIqC45V9a6h8kIbgzg2dQtcHPwENceNsu5dl3osvr9pALxsgkD7oK_o7I8cttAw05LIP8tVlC3ebysphi_iq_bZKu38rovlm7m907ZAlsRFX61ANMqu9yBN54ZCLb7TlcgYYHDomH8ttomFgGV6HHCQqvMNoNkn9rbpdpg-ZtzbCfESzghbXsvyeIsJd4OkbWFlUVHpzHUg1DcIgAS97fKt8IeV1JBuar7htFwKBvOKuo-iKIBotZRMufmHtm-QmIfCkIlQWAR9wzIKN6AmGEuyzar52xSZVrF4gWD9eYzGxlOeqPUzTgwtkf2hUuOEo6l-qVfJFu2r03ubdoAKPJXAjLbtEoufFZElJQxc0Jx2vLBiwc8G1NWPQRs-gdvcthJcm6Q1MlCKpiEcGe9eFLQns46tJo74VC_EDI5e6XCUh2DxuJtqT-LNnmvEWVmAgPK7E68K0CUpjotwAodH_LOdFRmZrkKRtw9p00NNWgVEP7ct3VKKB16xswoqGDGpTN1iVCTMZyUxhuP5txW9jzT3LhWLNN5liJtM1CLFX4PNc2wdgMgIHbS1nmG2qZKhDoQb9PvvVHkvcBnVHva0AHUKOlnzQxn1lJfsHheNgjCHXeqNxusDbO3A6G4kHJXc7_uBdNl0vfo-Spy_0O4nUAiI3FNqrzKcsO6s5knaxBm442AECTYyMjoisIwPm9YTWNkDKYgD5ZWaiO_bW-o6tEpCR_y7FUj5GwCmGQLfgV1fE_ThS8qZN7CGdxWsHXg1sSteDzXtKhalPvXmcOxf2IGcMqVjhYhjyR4s6Ww_FcMuLibXv6UgbcSlr2n6rXGB37afAPsq5631BEAN1EtrBGcxJy8hS-AVqcqLmtYzx1AkAEhQXjxU7mOJXtClBK4QG3GFoy61vbyfC3Yw4ZKM0JfnUkzZSDY5ys5UaVNA53LwYbnyBL2SlYa4NjZQW5aZPbMeAlnlR8jBmJgzudkyV7NyKzsedQJiDq2x836JyKuRbqf2RU6VNK-hQtHZK7wq0uQGJye7Eplk38jPDHMpdizdEI5Lr_hucoqW2Mc6wUyR1hRjWjkbZmAdAkLa1PjE_0N6psaV309IGOnTT950x9vSFoOrviynpuycqdkdmajQFeuYAVyj3njdgPwrb7RYHQRnMPsG-HnrNsmLVKWfDQEJWeWD5RAtCgHWGMH2bZacHNvcntGNWSufpOCibbMdbNMpmJHhZR0sJ9atYF5Ht621kxdHr9E3h5BgE9q-BRHRT8bKIkrELWpXzWrRjLOwE3IR90mw1G1F-ig9VEZQquTz70Sua1N8Q9eK05M-DcB5voNvqGlMj2BB1fjiSh_96_4qfY6fOh-yR2UDN_161---kjN6T9FckTOckkohF9KE5YD1sSvfWuyfUTA2dFq6o4XM2HMND0XO4TVmKbTuoU4wXmsHJEcrtB0nTgZ0Slq7Hl_GB1NrVYNMpPdo2kF5YrkRMeeTosLTgIw3nJTPHwKDUjugjI7PNd6vH82pP35axs4DXFVERDf72W1kuOuSDuWNw-EYYFWaNyx8nWfZHJwmqfvLzwkZt8o-wZ31di3-RrYr8uAE-oyoXeSxTpGYBXVahJqGT__qFBjeOxkpn1k_fpaINHQxIRvlSal1SvTGaNFmQLzJQzZKLtxXMiNcjib2KSdM8xWIJhM651Ky7qepqvQBJXAUxkz76dcbL8D76daIEZwg24Z7cfhu6KEEznnFbw5Bzd8eJQCSmr7DUt-U1fDMQX7TkE90Xg2yTgCcpHc_HNaO2kAEd4Fq_jnKDC5CEJHe__nz30X-83FzWOccJYbio8a8Y-uEyphEgmdZ_ref9vZ-KNCRIK68YJpe7EI8E_B-59yMkBpmQN8u836eNOHjBHkXAjgzowJZBp8sZ5PqBBUTiIsf391VyLsOQUNsj7V7GUBOn4V3eU0VtentJAvq6trmgdUsVxbtcrjqxb97UA65LYjlksBz-x5j9P1_MUttMdfC2DMxBBdaWhBp3hj2YSVXJJSV8nob5IcGhkKxhBkdOOFe8LYKZo5Hcp34dqRzLlk3lcgyUkNS9t1egFZ9xszqONffh2uJWv6u5xTdEOZIDEm3bdoOa_zyVsKYo-wf-kw8o9tJlf9-Lz1hExuFbjKsjbu34eSQu1VawHfAMamBwmWd8JJLovK_pEIuQHniKQPXn3QGJAEAyHmYW5dFtpj9uRiMEk8DxfdciTGUI8hkdKv_f_RDf1GcJu9Plmp0XO0jH4WA2XSTL7-WuDD_oaGdwdvATsRFtnlj0rifZsc6sTHGAybZi5dGhmnC0_qH8d-YADReWT5EzEIKZknM0X6ELgsj83d4VIicPjKWopoyicGOGEXGV2ruZbbJuQ-LxnjBbCJ0VShAQtRv3SCwEf8sucssj_Zkblyl9MpfsANvMVrMYrkiTxNnyvWs7taSMWRw21WWxEu3PoPetfbYby4vEZ6IRZ6QhSaXBvqVUxNOF2z5-G1TFP-n4J6lxGbfeVWI6idMFlyNUc_qm3s19dYkASAICDU2TuyFv_HB9yAMflLNBcQnt76Lqd6mLdEW_wrcJUIYGPpRx1lEiNetoPNTcIXN26YXmSg0Jla_JLR5a_8Sw_F_VRTKM9ENo-RxGLwy-7dV4J2bzUn2ZPgccfiq2otUUHBh8rGsqghYy6lp8vHHhiT6qEHJ_g9MEbAMc26hzHPU9wWKLmKLhz5LKwGLQHmM-S3AWqAD_SiHBiju405SO6xBHmeKauPrTKz0qvJeMXmrTe7oswakfdxQQ9nhq49paXftjXO-T94ocIPxTexu1Vn_kW903vR28luXg1XgdjN9nqgGqU7iQVsnKIjXO69i7oxGtLCzgDpQTTcMj73A4n5WDlcMb1XVPZS9LsBtEg3RL0KJZQEwQB0uPUoByQxOekutNBurdjNHLlxdC8GlRZiG7aDraVpLHmTQmt46PRutac5byLRBWsqCHMm4rRscnmdSolnUoFz7eCzw4f31Rir_e0EhiQpYgEGo0HxmVcxRp5Tu7UHmFdXdQ6le6KLWAfFpInJvy2sNqOEuJ4gbpfFXrg65b4qZsrCvLJ0WeaF38dyA0LIudNeIem1MIzu77s4zVaUsWwkM35Fj5M8CqxLXSKrYctFfEqqlB7h2kdFsIbW_q-3tBsPmaDNWOFQDQ1WITMxCsTTPWdh2yWH0lNprhZY7VVWkOLYAZTm1CwlmNi99THufDyV9zyAW_5ASLYbWhB3Ux643Uma_SR0ssbFa5mqVYRe2ZSAxie-a_HlYjxZEC6lclD11Dnld4-peVoJZziA44zbZzGLfb46OmdyeccLPt_pC4pUJyE55AE4uS-5coU6oX-5kmDU2Y_QJjLXrIqRC3baSZpzFaQW1y-yd-qLINgWFgB0jNXjFxeTtxd-nactFYIE0Vdsvt1P03m3QNrW9h_cCCHLVztCutThRa_EmuB9JUpxvyymz5s5ionUKSsP-b_nub1YpRsh4hDSOlH68xj2KgmUJf4OrBQYS5EOYVlUBlHEnd2E9zZh-CtUgggRKOsXotrv719pyR_IDXlFO576_lheDdXmL6s-dbLgn7saAg3SvjOiQdMwDwdXO805R2OV9gJ2229KRo8O-W_fPAxTeFw4FRRMRdisM4wNUT8YG8zZd6HsNuKDM3BeqnlOB_RqrADgSP_9gb60ZvFSXNZd9V0Eq0Xhv8vyu7m740AHWyzvB6IuZeY44o9LGNRC5ywdofsvVLvOYlwCYp6zLLIn2-kpeWONl2rW6x3VQXjKXA9RVyR94AvUxpjNbuw2vuG-9oQTHgtKYS5IQ_sZ3nbd_L7XeGis53XVGW93Iyi3rewdr_Ex7NBmu2HFGtub3OrEATxl88Ygp8Tg4Np0qvAUge9ljRcQT-juqOhUKDz1GMcgshxyghxdHyYa_R8jC4AGa5RgRdzY4u7XzZIk76uXhzYKqzJ4d3a0fjDUQWaMSIJFOIvzjTfAhZYWrZt3vGIVjCiZYwcPSEYBkIaEHf-LPBjx4NcEv_n2h5L2mLQFuMRWlKSsJOWbllr5orM8UvAwlMZpHlm5fsF9pTJem5g8YKzZlzZjnhEvAwqxUkUXCyTvISHIqmsZ04hkgS4jq1jTge4JJsilqOTHRSsBXKkHHQYr7l_3V05mvbH3Z2Tgh2NnngWucqSJ1Y1dJBmWrqzZXjFJWvrg6cOLmOkzClID4ME5-tR2xPmYSAFw-GXpEyB7hfWgvNoRF7XRk68Qfmb7qjw7WReW004bsY6B8gWtywwc_i1ZJNN-eaPOLpL7DUWluitvj_ualcMmcxR7lahLk0XtS85m0HWOQY_mFmnsjLPh0E6JLWWs9L23JTXj_viFZ2pcMqjSy2cPTfBOdz8PFUebMHStYV-cgtPuwT1_YmtmhVRKNBU7RDlsLQAcIGvMk6OarP9p6ZQwLkmpcT3-xv39xt8zArjOasctvqTri1l8jJU6ceMn9mQ2xZ0fmdiwGQsS1EAAyfBk4NOuchipuGpvqHZ2qv6uqmwlu-AAiKd8r8BUJlw8MQOkERT1_unaTqzJcNhnx1jhNuFkYgBZUb8tbOCb-rb00UdzUfOnU5qKf9_V45j--74wiTru9gRrbGhPqzbva39HpniRYo6s76Sw-eXnd7nw8SDd39Jrh-iNgQJ4pAXBevxRUGW1Wu9F4Ii1LPrmRKM_lDbD4PITGcRBxNG0YVdhyZDEwp6dQrIMAis4JPEzUdLB3GMej8gEJWFTtXEI7pRgCloyNbTCgoL-dywZtvu51L1cXpqyII3Wiat6PXy8zr092OQmczSwgdvjnPI8yzZ12Gyw07phfeunxrc54DALUrenEs0ML6JOJwSW-RT6AjeVKKUYQj30PeuDstg5y6QA2hXrtQrObEHPf4C9brvR_fR0Bj9H0aUVcT59YnZjI6kO2JO9PI9ewYi_AMMykMj0u-2xpbpfcM8zC7qOukV-18ke-ggeRev33sHbY4u73HFvt6Lz3x_G6iCyHeaUK5qc0oTfWKuI829frH6Uv7XvxiDno4ARYfjZrFO8PRyX22zWc6ICtwYibaUr4fsR8n5XEg4x1ORhbpgXAUkGdPJew6je-qjswNaU1gcAsuK25O9GI2NlcWiqHjGSYexpRqwi7a63wrPajVa0lQ47tLEZtGn2bi5X37k7tpJLQ8MOQgJEq-5bqjp0zk8l0vjTvkbBX68p6aNOhw9vLlXinqg7vWd_gHjj6rc6FdT2MJnyCmYR-qYM__WUbrVv0Nu8UV3cbn8munmq9dj79gl4bXZu1grbwaxVAr_JQ8qY5oL8bBV0YKeKk8jn5GpOIo7c_fBzO1VV2ue-ly67MNABHecx3AXA_Zf-THG9FMurrnTV0Ep7jcYRf4ApAosxqiLiQ1ZjZ4I7D90jZoaCw-0PDQbkcoi6_auFeV0QukAjYbKc416CghTcKrCDXx4CtLln7Rrz5AjC3VzWX6d96n26zY4ZeZJTtUdMvGriLlVsTludj5j5hkTejpW6Ohb9cRRiGtUJLfPdUtexvwI8W7tSe5NgvC018vlskGCeqp5etNyVIYd7deRVRCLLhEvapmSxF3aLCf44czVIIa4UNhRto3JqYQWSVrPWfo0CqkpiwWX4Hl8WpctZtjXAwDIBipAHl-t4TIOuLTq_qt6cFLZxwPZsV0SHo47WPAqlRI4MsoHLV4zvN2ajUQnsAS2Pk2MLSZAWjGSUA8_PYlg"};
+
+(async () => {
+  // Telegram WebApp integration (if opened inside Telegram Mini App)
+  const tg = window.Telegram && window.Telegram.WebApp;
+  let viewerTgId = null;
+  if (tg) {
+    try {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor("#090a12");
+      if (tg.setBackgroundColor) tg.setBackgroundColor("#090a12");
+      viewerTgId = tg.initDataUnsafe && tg.initDataUnsafe.user ? String(tg.initDataUnsafe.user.id) : null;
+    } catch (_) {}
+  }
+
+  function b64uToBytes(str) {
+    const b64 = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  function showLocked(msg) {
+    document.getElementById("statusBox").innerHTML = `
+      <div style="font-size:60px;margin-bottom:14px;">🔒</div>
+      <div style="font-size:22px;font-weight:900;">Accès verrouillé</div>
+      <div style="font-size:13.5px;color:var(--muted);margin-top:10px;line-height:1.45;">${msg}</div>
+    `;
+  }
+
+  function extractKey() {
+    const hash = (window.location.hash || "").replace(/^#/, "");
+    const params = new URLSearchParams(hash);
+    if (params.get("k")) return params.get("k");
+    const q = new URLSearchParams(window.location.search || "");
+    if (q.get("k")) return q.get("k");
+    return null;
+  }
+
+  const keyStr = extractKey();
+  if (!keyStr) {
+    showLocked("Clé de déchiffrement absente. Ouvre cette Story uniquement via le lien privé posté dans le groupe Telegram.");
+    return;
+  }
+
+  let data;
+  try {
+    const keyBytes = b64uToBytes(keyStr);
+    const iv = b64uToBytes(window.__WRAPPED_BLOB__.iv);
+    const ct = b64uToBytes(window.__WRAPPED_BLOB__.ct);
+    const cryptoKey = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, cryptoKey, ct);
+    data = JSON.parse(new TextDecoder().decode(plainBuf));
+  } catch (err) {
+    showLocked("Clé invalide ou corrompue : impossible de déchiffrer le Wrapped.");
+    return;
+  }
+
+  // Palettes
+  const THEMES = {
+    intro:    { bg: "#090a12", p: "#1ed760", s: "#a855f7", soft: "#c4ffd6" },
+    heatmap:  { bg: "#07100e", p: "#1ed760", s: "#00e5ff", soft: "#c6ffdc" },
+    race:     { bg: "#0a0917", p: "#00e5ff", s: "#ff2e93", soft: "#c4f6ff" },
+    holidays: { bg: "#100918", p: "#c084fc", s: "#ff731d", soft: "#f0d9ff" },
+    quiz:     { bg: "#0d0918", p: "#ffd43b", s: "#ff2e93", soft: "#fff3b8" },
+    records:  { bg: "#0c0914", p: "#ff2e93", s: "#00e5ff", soft: "#ffc6e2" },
+    podium:   { bg: "#0b0a10", p: "#ffd43b", s: "#ff6b00", soft: "#fff3b8" },
+    users: [
+      { bg: "#080d0e", p: "#1ed760", s: "#00f5a0", soft: "#c6ffdc" }, // #1
+      { bg: "#0e0812", p: "#ff2e93", s: "#c026d3", soft: "#ffc4e8" }, // #2
+      { bg: "#080c14", p: "#00e5ff", s: "#3b82f6", soft: "#c4f6ff" }, // #3
+      { bg: "#100a0c", p: "#ff731d", s: "#ff2e63", soft: "#ffdac0" }, // #4
+    ],
+  };
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function medal(rank) {
+    return { 1: "🥇", 2: "🥈", 3: "🥉", 4: "🍫" }[rank] || "💩";
+  }
+
+  function renderChartHTML(values, labels, hiIdx, showAllVals, dense, labelStep) {
+    const maxV = Math.max(...values, 1);
+    const cols = values.map((v, i) => {
+      const pct = v > 0 ? Math.max(8, Math.round((v / maxV) * 100)) : 3;
+      const hi = i === hiIdx ? "hi" : "";
+      const valTxt = (hi || showAllVals) && v > 0 ? v : "";
+      return `<div class="bar-col ${hi}">
+        <div class="bar-val">${valTxt}</div>
+        <div class="bar-body" style="height:${pct}%;--d:${i * (dense ? 18 : 35)}ms"></div>
+      </div>`;
+    }).join("");
+    const lbls = labels.map((l, i) => {
+      const show = (i % labelStep === 0 || i === labels.length - 1) ? l : "";
+      const hi = i === hiIdx ? "hi" : "";
+      return `<div class="chart-lbl ${hi}">${show}</div>`;
+    }).join("");
+    return `<div class="chart ${dense ? "dense" : ""}">${cols}</div><div class="chart-labels ${dense ? "dense" : ""}">${lbls}</div>`;
+  }
+
+  // Build slides list
+  const slides = [];
+  const chapterStarts = [];
+
+  // 1. Intro + Total
+  chapterStarts.push({ label: "Groupe", idx: slides.length });
+  slides.push({
+    theme: THEMES.intro,
+    badge: `SHITBOT WRAPPED ${data.year}`,
+    dur: 6500,
+    html: () => {
+      const tp = data.tp_meters >= 1000 ? `${(data.tp_meters / 1000).toFixed(2)} km` : `${data.tp_meters} m`;
+      return `
+        <div class="kicker">Cette année, le groupe a lâché</div>
+        <div class="card card-accent" style="text-align:center;margin:12px 0 14px;padding:18px 12px;">
+          <div class="hero-num"><span class="countup" data-target="${data.total}">0</span><span>💩</span></div>
+          <div style="font-size:14px;font-weight:700;margin-top:6px;">Soit ${data.daily_avg} passages / jour sur ${data.days_in_year} jours</div>
+        </div>
+        <div class="grid-2">
+          <div class="card card-accent"><span class="kpi-emoji">⏱️</span><div class="kpi-val">${data.hours_on_throne} h</div><div class="kpi-sub">(${data.days_on_throne} jours non-stop)</div><div class="kpi-lbl">Assis sur le trône</div></div>
+          <div class="card sec-border card-accent"><span class="kpi-emoji">🧻</span><div class="kpi-val">${tp}</div><div class="kpi-sub">≈ ${(data.tp_meters / 105).toFixed(1)} terrains de foot</div><div class="kpi-lbl">De PQ déroulé</div></div>
+          <div class="card sec-border card-accent"><span class="kpi-emoji">⚖️</span><div class="kpi-val">${data.weight_kg} kg</div><div class="kpi-sub">de matière noble</div><div class="kpi-lbl">Largués en Fécalie</div></div>
+          <div class="card card-accent"><span class="kpi-emoji">💧</span><div class="kpi-val">${data.water_liters.toLocaleString("fr-FR")} L</div><div class="kpi-sub">(${(data.water_liters / 1000).toFixed(1)} m³)</div><div class="kpi-lbl">D'eau de chasse</div></div>
+        </div>
+      `;
+    },
+  });
+
+  // 2. Timeline & Milestones
+  slides.push({
+    theme: THEMES.intro,
+    badge: `CHRONOLOGIE ${data.year}`,
+    dur: 8000,
+    html: () => {
+      const msEmojis = { 1: "🏁", 100: "💯", 500: "🚀", 1000: "🏆", 1500: "🌋", 2000: "👑" };
+      const msRows = data.milestones.map(m => `
+        <div class="ms-row">
+          <div class="ms-badge">${esc(m.label)}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:900;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">Le ${esc(m.when)}</div>
+          </div>
+          <div style="font-size:22px;">${msEmojis[m.n] || "💩"}</div>
+        </div>
+      `).join("");
+      return `
+        <div class="kicker">La courbe de</div>
+        <div class="h1">VOTRE TRANSIT</div>
+        <div class="card" style="padding:12px 12px 10px;margin-bottom:11px;">
+          ${renderChartHTML(data.monthly_counts, data.months_short, data.best_month, true, false, 1)}
+          <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;font-weight:800;">
+            <span>🔥 Mois d'Or : <span class="accent">${esc(data.best_month_name)} (${data.best_month_count})</span></span>
+            <span>🧱 Sec : <span class="sec">${esc(data.worst_month_name)} (${data.worst_month_count})</span></span>
+          </div>
+        </div>
+        <div style="font-size:12px;font-weight:900;letter-spacing:0.06em;color:var(--soft);margin-bottom:7px;">JALONS HISTORIQUES</div>
+        <div class="stack">${msRows}</div>
+      `;
+    },
+  });
+
+  // 3. GitHub-style 365-day Heatmap
+  slides.push({
+    theme: THEMES.heatmap,
+    badge: `HEATMAP 365 JOURS`,
+    dur: 8000,
+    html: () => {
+      const hm = data.heatmap;
+      const cells = [];
+      for (let pad = 0; pad < hm.first_weekday; pad++) {
+        cells.push(`<div class="hm-cell empty"></div>`);
+      }
+      hm.daily_counts.forEach(c => {
+        const lvl = c === 0 ? "" : (c <= 2 ? "l1" : (c <= 4 ? "l2" : (c <= 6 ? "l3" : "l4")));
+        cells.push(`<div class="hm-cell ${lvl}"></div>`);
+      });
+      return `
+        <div class="kicker">Calendrier de contribution</div>
+        <div class="h1">365 JOURS <span class="accent">DE FÉCALIE</span></div>
+        <div class="card card-accent" style="padding:14px 12px 11px;margin-bottom:12px;">
+          <div class="hm-grid">${cells.join("")}</div>
+          <div class="hm-months">${data.months_short.map(m => `<span>${m}</span>`).join("")}</div>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:8px;font-size:10px;color:var(--dim);font-weight:700;">
+            <span>Sec</span>
+            <span class="hm-cell" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l1" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l2" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l3" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l4" style="width:9px;height:9px;display:inline-block;"></span>
+            <span>Explosif</span>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card card-accent">
+            <span class="kpi-emoji">🃏</span>
+            <div class="kpi-val"><span class="countup" data-target="${hm.all_active_days}">0</span> jours</div>
+            <div class="kpi-sub">où les ${data.users.length} membres ont tous chié le même jour</div>
+            <div class="kpi-lbl">Carrés Magiques</div>
+          </div>
+          <div class="card sec-border card-accent">
+            <span class="kpi-emoji">🏜️</span>
+            <div class="kpi-val"><span class="countup" data-target="${hm.zero_days}">0</span> jours</div>
+            <div class="kpi-sub">de constipation collective absolue (0 💩 sur 24h)</div>
+            <div class="kpi-lbl">Déserts de Gobi</div>
+          </div>
+        </div>
+      `;
+    },
+  });
+
+  // 4. Animated Cumulative Race ("La Course au Titre")
+  chapterStarts.push({ label: "📈 Course", idx: slides.length });
+  slides.push({
+    theme: THEMES.race,
+    badge: `LA COURSE AU TITRE`,
+    dur: 8500,
+    html: () => {
+      const W = 340, H = 185, padL = 28, padR = 14, padT = 14, padB = 24;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const maxY = Math.max(...data.users.map(u => u.total), 1);
+      const gridLines = [0.25, 0.5, 0.75, 1].map(f => {
+        const y = (padT + plotH * (1 - f)).toFixed(1);
+        const val = Math.round(maxY * f);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="3 3" />
+                <text x="${padL - 5}" y="${Number(y) + 3}" fill="#7f87a2" font-size="8.5" font-weight="700" text-anchor="end">${val}</text>`;
+      }).join("");
+      const xLabels = [0, 2, 5, 8, 11].map(mi => {
+        const x = (padL + (mi / 11) * plotW).toFixed(1);
+        return `<text x="${x}" y="${H - 5}" fill="#7f87a2" font-size="9" font-weight="800" text-anchor="middle">${data.months_short[mi]}</text>`;
+      }).join("");
+
+      const paths = [...data.users].reverse().map((u, idx) => {
+        const col = THEMES.users[(u.rank - 1) % THEMES.users.length].p;
+        const pts = u.cumulative_monthly.map((val, mi) => {
+          const x = (padL + (mi / 11) * plotW).toFixed(1);
+          const y = (padT + plotH * (1 - val / maxY)).toFixed(1);
+          return `${mi === 0 ? "M" : "L"}${x},${y}`;
+        }).join(" ");
+        const lastY = (padT + plotH * (1 - u.total / maxY)).toFixed(1);
+        return `<path d="${pts}" class="race-line" stroke="${col}" style="--d:${idx * 160}ms;filter:drop-shadow(0 0 6px ${col});" />
+                <circle cx="${W - padR}" cy="${lastY}" r="4" fill="${col}" />`;
+      }).join("");
+
+      const legend = data.users.map(u => {
+        const col = THEMES.users[(u.rank - 1) % THEMES.users.length].p;
+        return `<div class="race-item">
+          <span class="race-dot" style="background:${col};box-shadow:0 0 8px ${col};"></span>
+          <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.short_name)}</span>
+          <span style="color:${col};">${u.total}</span>
+          <span style="font-size:10px;color:var(--muted);">(${u.month_wins}m)</span>
+        </div>`;
+      }).join("");
+
+      const slamBanner = data.grand_slam_winner
+        ? `<div class="card" style="margin-top:11px;padding:11px 14px;border-color:#ffd43b;background:rgba(255,212,59,0.12);display:flex;align-items:center;gap:10px;">
+            <span style="font-size:28px;">🏆</span>
+            <div style="font-size:12.5px;font-weight:800;line-height:1.3;">
+              <span style="color:#ffd43b;">GRAND CHELEM !</span> ${esc(data.grand_slam_winner)} a fini #1 sur absolument tous les mois de l'année.
+            </div>
+           </div>`
+        : "";
+
+      return `
+        <div class="kicker">Cumul janvier → décembre</div>
+        <div class="h1">LA COURSE <span class="accent">AU TITRE</span></div>
+        <div class="card card-accent" style="padding:12px 10px 10px;">
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${gridLines}${xLabels}${paths}</svg>
+          <div class="race-legend">${legend}</div>
+        </div>
+        ${slamBanner}
+      `;
+    },
+  });
+
+  // 5. Sacred Holidays & Insomniac Club
+  slides.push({
+    theme: THEMES.holidays,
+    badge: `DATES SACRÉES & NUIT`,
+    dur: 9000,
+    html: () => {
+      const holRows = data.holidays.slice(0, 6).map(h => {
+        const who = h.participants.length
+          ? h.participants.map(([n, c]) => `${esc(n)}${c > 1 ? ` ×${c}` : ""}`).join(", ")
+          : "Aucun courageux";
+        return `<div class="hol-row">
+          <div style="font-size:20px;">${h.emoji}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:12.5px;font-weight:900;">${esc(h.label)} <span style="color:var(--dim);font-weight:700;">(${esc(h.date)})</span></div>
+            <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${who}</div>
+          </div>
+          <div style="font-size:13px;font-weight:900;color:var(--p);">${h.total} 💩</div>
+        </div>`;
+      }).join("");
+
+      const ins = data.insomniac;
+      const nightBlock = ins.cursed
+        ? `<div class="card sec-border card-accent" style="margin-top:11px;padding:12px 14px;">
+            <div class="rec-head">🌙 Club des Insomniaques (01h–05h)</div>
+            <div style="font-size:16px;font-weight:900;margin-top:4px;">${ins.count} raids nocturnes en ${data.year}</div>
+            <div style="font-size:12.5px;color:var(--soft);font-weight:700;margin-top:3px;">
+              Passage le plus improbable : <b>${esc(ins.cursed.name)}</b> à <b>${esc(ins.cursed.time)}</b> (${esc(ins.cursed.when)})
+            </div>
+            ${ins.king_name ? `<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">Roi de la nuit : ${esc(ins.king_name)} (${ins.king_count} passages)</div>` : ""}
+           </div>`
+        : "";
+
+      return `
+        <div class="kicker">Spécial jours de fête</div>
+        <div class="h1" style="margin-bottom:10px;">DATES SACRÉES</div>
+        <div class="stack" style="gap:6px;">${holRows}</div>
+        ${nightBlock}
+      `;
+    },
+  });
+
+  // 6. Interactive Mini-Quiz (right BEFORE Extreme Records & Sync!)
+  if (data.records.gap && data.sync.pair && data.users.length >= 2) {
+    chapterStarts.push({ label: "🎯 Quiz", idx: slides.length });
+    slides.push({
+      theme: THEMES.quiz,
+      badge: `MINI-QUIZ INTERACTIF`,
+      dur: 60000,
+      interactive: true,
+      html: () => {
+        const gapWinner = data.records.gap.name;
+        const nameOpts = [...data.users].map(u => u.name).sort((a, b) => a.localeCompare(b, "fr"));
+
+        const trueSync = data.sync.pair.count;
+        const rawNums = [
+          Math.max(1, Math.round(trueSync * 0.35)),
+          Math.max(2, Math.round(trueSync * 0.65)),
+          trueSync,
+          Math.max(4, Math.round(trueSync * 1.45)),
+        ];
+        const numSet = Array.from(new Set(rawNums)).sort((a, b) => a - b);
+        while (numSet.length < 4) numSet.push(numSet[numSet.length - 1] + 5);
+
+        return `
+          <div class="kicker">Avant les révélations...</div>
+          <div class="h1" style="margin-bottom:10px;">TESTE TON <span class="accent">FLAIR</span></div>
+          <div class="quiz-box">
+            <div class="card card-accent" id="quiz1" style="padding:13px;">
+              <div class="quiz-q">1. Qui détient le 🧱 Bouchon d'Or (plus long silence radio) ?</div>
+              <div class="quiz-grid">
+                ${nameOpts.map(n => `<button type="button" class="quiz-opt" data-q="1" data-val="${esc(n)}" data-ans="${esc(gapWinner)}">${esc(n.split(" ")[0])}</button>`).join("")}
+              </div>
+              <div class="quiz-fb" id="qfb1"></div>
+            </div>
+
+            <div class="card sec-border card-accent" id="quiz2" style="padding:13px;">
+              <div class="quiz-q">2. Combien de fois ${esc(data.sync.pair.a.split(" ")[0])} &amp; ${esc(data.sync.pair.b.split(" ")[0])} ont chié à ≤ 5 min d'écart ?</div>
+              <div class="quiz-grid">
+                ${numSet.map(n => `<button type="button" class="quiz-opt" data-q="2" data-val="${n}" data-ans="${trueSync}">${n} fois</button>`).join("")}
+              </div>
+              <div class="quiz-fb" id="qfb2"></div>
+            </div>
+
+            <button type="button" class="cta-btn" id="quizNextBtn" style="margin-top:4px;">Découvrir les vrais records →</button>
+          </div>
+        `;
+      },
+      onMount: () => {
+        const answered = { 1: false, 2: false };
+        let score = 0;
+        document.querySelectorAll(".quiz-opt").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const q = btn.dataset.q;
+            if (answered[q]) return;
+            answered[q] = true;
+            const val = btn.dataset.val;
+            const ans = btn.dataset.ans;
+            const ok = val === ans;
+            if (ok) score++;
+            document.querySelectorAll(`.quiz-opt[data-q="${q}"]`).forEach(b => {
+              if (b.dataset.val === ans) b.classList.add("correct");
+              else if (b === btn) b.classList.add("wrong");
+              else b.classList.add("dimmed");
+            });
+            const fb = document.getElementById(`qfb${q}`);
+            if (q === "1") {
+              fb.textContent = ok
+                ? `✅ Bien vu ! ${data.records.gap.duration} sans rien lâcher !`
+                : `❌ Raté ! C'est ${data.records.gap.name} (${data.records.gap.duration}) !`;
+            } else {
+              const syncCnt = data.sync.pair.count;
+              fb.textContent = ok
+                ? `✅ Dans le mille ! ${syncCnt} synchros de télépathie !`
+                : `❌ Faux ! Ils ont tiré ensemble ${syncCnt} fois !`;
+            }
+            if (answered[1] && answered[2]) {
+              const nb = document.getElementById("quizNextBtn");
+              nb.textContent = `Score ${score}/2 — Voir les records →`;
+            }
+          });
+        });
+        document.getElementById("quizNextBtn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          goTo(cur + 1);
+        });
+      },
+    });
+  }
+
+  // 7. Extreme Records
+  chapterStarts.push({ label: "Records", idx: slides.length });
+  slides.push({
+    theme: THEMES.records,
+    badge: "HALL OF FAME & SHAME",
+    dur: 8500,
+    html: () => {
+      const r = data.records;
+      const cards = [];
+      if (r.streak) cards.push(`<div class="card card-accent rec-card"><div class="rec-head">🔥 Mécanique Suisse (Streak)</div><div class="rec-big">${r.streak.days} JOURS D'AFFILÉE</div><div class="rec-who">${esc(r.streak.name)}</div><div class="rec-sub">${esc(r.streak.detail)}</div></div>`);
+      if (r.solo_day) cards.push(`<div class="card sec-border card-accent rec-card"><div class="rec-head">💥 Crise Aiguë (Record 24h)</div><div class="rec-big">${r.solo_day.count} PASSAGES EN 1 JOUR</div><div class="rec-who">${esc(r.solo_day.name)}</div><div class="rec-sub">${esc(r.solo_day.detail)}</div></div>`);
+      if (r.double_tap) cards.push(`<div class="card card-accent rec-card"><div class="rec-head">⚡ Double-Tap Éclair</div><div class="rec-big">${esc(r.double_tap.duration.toUpperCase())}</div><div class="rec-who">${esc(r.double_tap.name)}</div><div class="rec-sub">${esc(r.double_tap.detail)}</div></div>`);
+      if (r.gap) cards.push(`<div class="card sec-border card-accent rec-card"><div class="rec-head">🧱 Le Bouchon d'Or</div><div class="rec-big">${esc(r.gap.duration.toUpperCase())}</div><div class="rec-who">${esc(r.gap.name)}</div><div class="rec-sub">${esc(r.gap.detail)}</div></div>`);
+      return `<div class="kicker">Les records</div><div class="h1">DE L'EXTRÊME</div><div class="stack">${cards.join("")}</div>`;
+    },
+  });
+
+  // 4. Sync Soulmates
+  slides.push({
+    theme: THEMES.records,
+    badge: "SYNCHRONISATION",
+    dur: 8000,
+    html: () => {
+      const s = data.sync;
+      const hLabels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}h`);
+      return `
+        <div class="kicker">Âmes sœurs</div>
+        <div class="h1" style="color:var(--s);">DE TRÔNE</div>
+        <div class="stack">
+          ${s.pair ? `<div class="card card-accent"><div class="rec-head">🤝 Duo le plus synchronisé</div><div style="font-size:20px;font-weight:900;margin-top:6px;">${esc(s.pair.a)} &amp; ${esc(s.pair.b)}</div><div style="font-size:24px;font-weight:900;color:var(--p);margin-top:2px;">${s.pair.count} FOIS EN MÊME TEMPS</div><div class="rec-sub">À moins de 5 min d'écart (${s.total} synchros collectives)</div></div>` : ""}
+          ${s.photo_finish ? `<div class="card sec-border card-accent"><div class="rec-head">⏱️ Photo-Finish de l'année</div><div style="font-size:28px;font-weight:900;margin-top:4px;">${esc(s.photo_finish.duration.toUpperCase())} D'ÉCART !</div><div style="font-size:16px;font-weight:800;color:var(--s);">${esc(s.photo_finish.a)} vs ${esc(s.photo_finish.b)}</div><div class="rec-sub">Le ${esc(s.photo_finish.when)} — télépathie intestinale</div></div>` : ""}
+          <div class="card sec-border" style="padding:12px;">
+            <div style="font-size:11px;font-weight:900;color:var(--soft);letter-spacing:0.05em;margin-bottom:4px;">HEURE DE POINTE COLLECTIVE : ${String(data.peak_hour).padStart(2, "0")}H00</div>
+            ${renderChartHTML(data.hourly_counts, hLabels, data.peak_hour, false, true, 3)}
+          </div>
+        </div>
+      `;
+    },
+  });
+
+  // 5..N. Personal chapters in reverse rank countdown (#4 -> #1)
+  const reversedUsers = [...data.users].reverse();
+  reversedUsers.forEach((u) => {
+    const utheme = THEMES.users[(u.rank - 1) % THEMES.users.length];
+    const isMe = viewerTgId && viewerTgId === String(u.id);
+    const meTag = isMe ? " • C'EST TOI !" : "";
+    chapterStarts.push({ label: `${medal(u.rank)} ${u.short_name}`, idx: slides.length });
+
+    // User Slide 1: Volume & 12 months
+    slides.push({
+      theme: utheme,
+      badge: `WRAPPED #${u.rank}${meTag}`,
+      dur: 7500,
+      html: () => `
+        <div class="h1" style="margin-bottom:10px;">${esc(u.name.toUpperCase())}</div>
+        <div class="card card-accent" style="margin-bottom:11px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:900;color:var(--muted);letter-spacing:0.06em;">TOTAL ${data.year}</span>
+            <span class="pill" style="font-size:13px;padding:3px 10px;">${medal(u.rank)} #${u.rank}</span>
+          </div>
+          <div class="hero-num" style="justify-content:flex-start;margin:6px 0;"><span class="countup" data-target="${u.total}">0</span><span>💩</span></div>
+          <div style="font-size:13px;font-weight:800;">${u.share_pct}% de la production du groupe</div>
+          <div class="split-bar" style="background:rgba(255,255,255,0.14);height:9px;"><div class="split-fill" style="width:${Math.min(100, u.share_pct)}%;"></div></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:11px;">
+          <div class="card sec-border" style="padding:12px;"><div class="kpi-lbl" style="margin-top:0;">Rythme</div><div class="kpi-val" style="margin-top:4px;">${u.weekly_avg}/sem</div><div class="kpi-sub">${u.daily_avg} / jour</div></div>
+          <div class="card" style="padding:12px;"><div class="kpi-lbl" style="margin-top:0;">Mois Record</div><div class="kpi-val" style="margin-top:4px;font-size:20px;">${esc(u.best_month_name)}</div><div class="kpi-sub">${u.best_month_count} passages</div></div>
+        </div>
+        <div class="card" style="padding:11px 12px 9px;">
+          <div style="font-size:11px;font-weight:900;color:var(--soft);letter-spacing:0.05em;">SAISON MOIS PAR MOIS</div>
+          ${renderChartHTML(u.monthly_counts, data.months_short, u.best_month, true, false, 1)}
+        </div>
+      `,
+    });
+
+    // User Slide 2: Clock & Work split
+    slides.push({
+      theme: utheme,
+      badge: `HORLOGE • ${u.short_name.toUpperCase()}`,
+      dur: 7500,
+      html: () => {
+        const hLabels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}h`);
+        const homePct = 100 - u.work_pct;
+        const verdict = u.work_pct >= 45
+          ? "Payé pour rayer la faïence : masterclass salariale."
+          : "Chieur casanier : rien ne vaut le confort de son propre trône.";
+        return `
+          <div class="kicker">Quand tu frappes</div>
+          <div class="h1" style="color:var(--p);">PIC À ${String(u.peak_hour).padStart(2, "0")}H00</div>
+          <div class="card" style="padding:11px 11px 9px;margin-bottom:10px;">
+            ${renderChartHTML(u.hourly_counts, hLabels, u.peak_hour, false, true, 3)}
+          </div>
+          <div class="card sec-border" style="padding:11px 12px 9px;margin-bottom:10px;">
+            <div style="font-size:11px;font-weight:900;color:var(--soft);letter-spacing:0.05em;">JOUR FÉTICHE : ${esc(u.fav_wday_name.toUpperCase())}</div>
+            ${renderChartHTML(u.weekday_counts, data.weekdays_short, u.fav_wday, true, false, 1)}
+          </div>
+          <div class="card card-accent" style="padding:12px 14px;">
+            <div class="rec-head">💼 Rentabilisation du temps de bureau</div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">
+              <div><span style="font-size:26px;font-weight:900;color:var(--p);">${u.work_pct}%</span> <span style="font-size:11px;color:var(--muted);">Bureau</span></div>
+              <div><span style="font-size:11px;color:var(--muted);">Maison/WE</span> <span style="font-size:26px;font-weight:900;color:var(--s);">${homePct}%</span></div>
+            </div>
+            <div class="split-bar"><div class="split-fill" style="width:${u.work_pct}%;"></div></div>
+            <div style="font-size:12px;font-weight:700;">${verdict}</div>
+          </div>
+        `;
+      },
+    });
+
+    // User Slide 3: Aura & Personal Records
+    slides.push({
+      theme: utheme,
+      badge: `AURA • ${u.short_name.toUpperCase()}`,
+      dur: 8500,
+      html: () => `
+        <div class="kicker">Ton archétype ${data.year}</div>
+        <div class="card aura-box" style="margin:8px 0 12px;">
+          <div class="aura-emoji">${u.aura.emoji}</div>
+          <div class="aura-title">${esc(u.aura.title)}</div>
+          <div class="aura-tag">${esc(u.aura.tagline)}</div>
+          <div class="aura-quote">« ${esc(u.aura.punchline)} »</div>
+        </div>
+        <div class="grid-2">
+          <div class="card card-accent" style="padding:12px;"><div class="rec-head">🔥 Streak</div><div class="kpi-val" style="margin-top:6px;">${u.streak_days} jours</div><div class="kpi-sub">fin le ${esc(u.streak_end)}</div></div>
+          <div class="card sec-border card-accent" style="padding:12px;"><div class="rec-head">💥 Record 24h</div><div class="kpi-val" style="margin-top:6px;">${u.max_day} 💩</div><div class="kpi-sub">le ${esc(u.max_day_date)}</div></div>
+          <div class="card sec-border card-accent" style="padding:12px;"><div class="rec-head">🧱 Bouchon</div><div class="kpi-val" style="margin-top:6px;">${esc(u.gap_str)}</div><div class="kpi-sub">jusqu'au ${esc(u.gap_end)}</div></div>
+          <div class="card card-accent" style="padding:12px;"><div class="rec-head">🤝 Binôme</div><div class="kpi-val" style="margin-top:6px;font-size:20px;">${esc(u.sync_partner)}</div><div class="kpi-sub">${u.sync_count} fois ≤ 5 min</div></div>
+        </div>
+      `,
+    });
+  });
+
+  // Final Slide: Grand Podium + Confetti
+  chapterStarts.push({ label: "👑 Podium", idx: slides.length });
+  slides.push({
+    theme: THEMES.podium,
+    badge: `PODIUM OFFICIEL ${data.year}`,
+    dur: 12000,
+    confetti: true,
+    html: () => {
+      const champ = data.users[0];
+      const u1 = data.users[0], u2 = data.users[1], u3 = data.users[2];
+      const rest = data.users.slice(3).map(u => `
+        <div class="ms-row" style="border-color:rgba(255,107,0,0.45);">
+          <div style="font-size:26px;">${medal(u.rank)}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:900;font-size:15px;">#${u.rank} ${esc(u.name)}</div>
+            <div style="font-size:11px;color:var(--muted);">${esc(u.aura.title)} • ${u.weekly_avg}/sem</div>
+          </div>
+          <div style="font-size:18px;font-weight:900;color:var(--s);">${u.total} 💩</div>
+        </div>
+      `).join("");
+      return `
+        <div class="kicker">Classement final</div>
+        <div class="h1" style="margin-bottom:10px;">LE GRAND PODIUM</div>
+        <div class="card" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-color:#ffd43b;">
+          <div style="font-size:48px;animation:pulseGlow 2s infinite;">👑</div>
+          <div>
+            <div style="font-size:11px;font-weight:900;color:var(--p);letter-spacing:0.06em;">CHAMPION ABSOLU ${data.year}</div>
+            <div style="font-size:26px;font-weight:900;line-height:1.1;">${esc(champ.name.toUpperCase())}</div>
+            <div style="font-size:12.5px;color:var(--soft);font-weight:700;margin-top:2px;">${champ.total} 💩 (${champ.share_pct}% • ${champ.weekly_avg}/sem)</div>
+          </div>
+        </div>
+        <div class="podium-wrap">
+          ${u2 ? `<div class="pod-col pod-2"><div class="pod-name">${esc(u2.short_name)}</div><div class="pod-cnt" style="color:#c0c8da;">${u2.total} 💩</div><div class="pod-pillar"><div style="font-size:26px;">🥈</div><div style="font-size:22px;font-weight:900;color:#c0c8da;">#2</div><div style="font-size:11px;color:var(--muted);">${u2.weekly_avg}/sem</div></div></div>` : ""}
+          ${u1 ? `<div class="pod-col pod-1"><div class="pod-name">${esc(u1.short_name)}</div><div class="pod-cnt" style="color:#ffd43b;">${u1.total} 💩</div><div class="pod-pillar"><div style="font-size:30px;">🥇</div><div style="font-size:26px;font-weight:900;color:#ffd43b;">#1</div><div style="font-size:11.5px;color:var(--soft);font-weight:800;">${u1.weekly_avg}/sem</div></div></div>` : ""}
+          ${u3 ? `<div class="pod-col pod-3"><div class="pod-name">${esc(u3.short_name)}</div><div class="pod-cnt" style="color:#cd7f32;">${u3.total} 💩</div><div class="pod-pillar"><div style="font-size:24px;">🥉</div><div style="font-size:20px;font-weight:900;color:#cd7f32;">#3</div><div style="font-size:11px;color:var(--muted);">${u3.weekly_avg}/sem</div></div></div>` : ""}
+        </div>
+        <div class="stack">${rest}</div>
+        ${data.users.length >= 2 ? `<button type="button" class="cta-btn" id="openDuelBtn" style="margin-top:10px;">⚔️ Mode Duel — Comparer 2 membres</button>` : ""}
+        <div style="text-align:center;font-size:12px;font-weight:800;color:var(--soft);margin-top:8px;">
+          Bonne année ${data.year + 1} — que la faïence tremble ! 🧻💥
+        </div>
+      `;
+    },
+    onMount: () => {
+      const btn = document.getElementById("openDuelBtn");
+      if (btn) btn.addEventListener("click", (e) => { e.stopPropagation(); openDuelModal(); });
+    },
+  });
+
+  // 1v1 Head-to-Head Duel Modal
+  const duelModal = document.getElementById("duelModal");
+  let duelIdxA = 0;
+  let duelIdxB = Math.min(1, data.users.length - 1);
+
+  function renderDuelModal() {
+    const a = data.users[duelIdxA];
+    const b = data.users[duelIdxB];
+    const syncTogether = (data.sync.matrix[a.id] && data.sync.matrix[a.id][b.id]) || 0;
+
+    function row(label, valA, valB, cmpA, cmpB, higherWins = true) {
+      let winA = "", winB = "";
+      if (cmpA !== cmpB) {
+        const aWins = higherWins ? cmpA > cmpB : cmpA < cmpB;
+        if (aWins) winA = "win"; else winB = "win";
+      }
+      return `<div class="duel-row">
+        <div class="duel-v left ${winA}">${esc(valA)}</div>
+        <div class="duel-lbl">${esc(label)}</div>
+        <div class="duel-v right ${winB}">${esc(valB)}</div>
+      </div>`;
+    }
+
+    const opts = (selIdx) => data.users.map((u, i) =>
+      `<option value="${i}" ${i === selIdx ? "selected" : ""}>${medal(u.rank)} ${esc(u.short_name)}</option>`
+    ).join("");
+
+    duelModal.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div class="pill">⚔️ FACE-À-FACE ${data.year}</div>
+        <button type="button" class="ctrl-btn" id="closeDuelBtn">✕ Fermer</button>
+      </div>
+      <div class="duel-pickers">
+        <select class="duel-sel" id="duelSelA">${opts(duelIdxA)}</select>
+        <div style="font-weight:900;font-size:18px;color:var(--p);">VS</div>
+        <select class="duel-sel" id="duelSelB">${opts(duelIdxB)}</select>
+      </div>
+      <div class="stack" style="flex:1;justify-content:center;gap:8px;">
+        ${row("Total " + data.year, `${a.total} 💩`, `${b.total} 💩`, a.total, b.total, true)}
+        ${row("Rythme", `${a.weekly_avg}/sem`, `${b.weekly_avg}/sem`, a.weekly_avg, b.weekly_avg, true)}
+        ${row("Mois gagnés", `${a.month_wins} mois`, `${b.month_wins} mois`, a.month_wins, b.month_wins, true)}
+        ${row("Longest Streak", `${a.streak_days}j`, `${b.streak_days}j`, a.streak_days, b.streak_days, true)}
+        ${row("Record 24h", `${a.max_day} 💩`, `${b.max_day} 💩`, a.max_day, b.max_day, true)}
+        ${row("Temps bureau", `${a.work_pct}%`, `${b.work_pct}%`, a.work_pct, b.work_pct, true)}
+        ${row("Plus long bouchon", a.gap_str, b.gap_str, a.gap_sec, b.gap_sec, false)}
+        ${row("Heure fétiche", `${String(a.peak_hour).padStart(2, "0")}h`, `${String(b.peak_hour).padStart(2, "0")}h`, 0, 0, true)}
+      </div>
+      <div class="card card-accent" style="margin-top:10px;text-align:center;padding:12px;">
+        <div style="font-size:11px;font-weight:900;color:var(--p);letter-spacing:0.06em;">🤝 SYNCHROS ENSEMBLE (≤ 5 MIN)</div>
+        <div style="font-size:22px;font-weight:900;margin-top:4px;">${a.id === b.id ? "Même personne !" : `${syncTogether} fois en ${data.year}`}</div>
+      </div>
+    `;
+
+    document.getElementById("closeDuelBtn").addEventListener("click", () => duelModal.classList.remove("open"));
+    document.getElementById("duelSelA").addEventListener("change", (e) => { duelIdxA = Number(e.target.value); renderDuelModal(); });
+    document.getElementById("duelSelB").addEventListener("change", (e) => { duelIdxB = Number(e.target.value); renderDuelModal(); });
+  }
+
+  function openDuelModal() {
+    clearTimeout(autoTimer);
+    renderDuelModal();
+    duelModal.classList.add("open");
+  }
+
+  // Build chrome
+  document.getElementById("topbar").style.display = "flex";
+  document.getElementById("bottomNav").style.display = "flex";
+
+  const progEl = document.getElementById("progress");
+  progEl.innerHTML = slides.map(() => `<div class="p-seg"><div class="p-fill"></div></div>`).join("");
+
+  const jumpEl = document.getElementById("jumpRow");
+  jumpEl.innerHTML = chapterStarts.map((c, ci) => `<button class="jump-pill" data-idx="${c.idx}" data-ci="${ci}" type="button">${esc(c.label)}</button>`).join("");
+  jumpEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".jump-pill");
+    if (!btn) return;
+    e.stopPropagation();
+    goTo(Number(btn.dataset.idx));
+  });
+
+  // Confetti engine
+  let confettiTimer = null;
+  function launchConfetti() {
+    const canvas = document.getElementById("confetti");
+    const rect = document.getElementById("app").getBoundingClientRect();
+    canvas.width = rect.width; canvas.height = rect.height;
+    const ctx = canvas.getContext("2d");
+    const colors = ["#ffd43b", "#1ed760", "#ff2e93", "#00e5ff", "#ff731d", "#ffffff"];
+    const parts = Array.from({ length: 85 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 200,
+      vx: (Math.random() - 0.5) * 3.2,
+      vy: 2.2 + Math.random() * 3.8,
+      sz: 5 + Math.random() * 6,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.2,
+      col: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    let frames = 0;
+    clearInterval(confettiTimer);
+    confettiTimer = setInterval(() => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      frames++;
+      parts.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.rot += p.vrot;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.col; ctx.fillRect(-p.sz / 2, -p.sz / 2, p.sz, p.sz * 0.6);
+        ctx.restore();
+      });
+      if (frames > 170) { clearInterval(confettiTimer); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    }, 16);
+  }
+
+  function animateCounters() {
+    document.querySelectorAll(".countup").forEach(el => {
+      const target = Number(el.dataset.target || 0);
+      const start = performance.now();
+      const dur = 750;
+      function step(now) {
+        const t = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = Math.round(target * eased).toLocaleString("fr-FR");
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  let cur = 0;
+  let paused = false;
+  let autoTimer = null;
+
+  function applyTheme(t) {
+    const r = document.documentElement.style;
+    r.setProperty("--bg", t.bg);
+    r.setProperty("--p", t.p);
+    r.setProperty("--s", t.s);
+    r.setProperty("--soft", t.soft);
+  }
+
+  function updateChapterPills() {
+    let activeCi = 0;
+    chapterStarts.forEach((c, ci) => { if (cur >= c.idx) activeCi = ci; });
+    jumpEl.querySelectorAll(".jump-pill").forEach((b, ci) => {
+      b.classList.toggle("active", ci === activeCi);
+      if (ci === activeCi) {
+        const targetLeft = b.offsetLeft - (jumpEl.clientWidth - b.offsetWidth) / 2;
+        jumpEl.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+      }
+    });
+  }
+
+  function scheduleNext() {
+    clearTimeout(autoTimer);
+    if (paused || slides[cur].interactive || cur >= slides.length - 1) return;
+    autoTimer = setTimeout(() => goTo(cur + 1), slides[cur].dur);
+  }
+
+  function goTo(index) {
+    cur = Math.max(0, Math.min(slides.length - 1, index));
+    const s = slides[cur];
+    applyTheme(s.theme);
+    document.getElementById("badge").textContent = s.badge;
+
+    const segs = progEl.querySelectorAll(".p-seg");
+    segs.forEach((seg, i) => {
+      seg.className = "p-seg" + (i < cur ? " done" : "");
+      seg.style.setProperty("--dur", `${s.dur}ms`);
+    });
+    // Force reflow so active progress bar animates cleanly
+    void progEl.offsetWidth;
+    if (!paused && !s.interactive && cur < slides.length - 1) {
+      segs[cur].classList.add("active");
+    } else {
+      segs[cur].classList.add("done");
+    }
+
+    const stage = document.getElementById("stage");
+    stage.innerHTML = `<div class="slide-enter">${s.html()}</div>`;
+    if (s.onMount) s.onMount();
+    animateCounters();
+    updateChapterPills();
+    if (s.confetti) launchConfetti();
+    scheduleNext();
+  }
+
+  const pauseBtn = document.getElementById("pauseBtn");
+  function togglePause() {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "▶" : "⏸";
+    if (paused) {
+      clearTimeout(autoTimer);
+      const seg = progEl.querySelectorAll(".p-seg")[cur];
+      if (seg) { seg.classList.remove("active"); seg.classList.add("done"); }
+    } else {
+      scheduleNext();
+    }
+  }
+  pauseBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePause(); });
+
+  // Unified tap & hold-to-pause navigation on #app (yields cleanly to buttons/selects/modals)
+  let holdTimer = null;
+  let held = false;
+  const appEl = document.getElementById("app");
+  appEl.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button, select, .no-tap, #duelModal, .bottom-nav, .top-bar")) return;
+    held = false;
+    holdTimer = setTimeout(() => { held = true; if (!paused) togglePause(); }, 220);
+  });
+  appEl.addEventListener("pointerup", (e) => {
+    if (e.target.closest("button, select, .no-tap, #duelModal, .bottom-nav, .top-bar")) return;
+    clearTimeout(holdTimer);
+    if (held) { if (paused) togglePause(); return; }
+    const rect = appEl.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+    goTo(cur + (relX < 0.32 ? -1 : 1));
+  });
+  appEl.addEventListener("pointercancel", () => clearTimeout(holdTimer));
+
+  // Keyboard support for desktop preview
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); goTo(cur + 1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); goTo(cur - 1); }
+    if (e.key.toLowerCase() === "p") togglePause();
+  });
+
+  goTo(0);
+})();
+</script>
+</body>
+</html>
