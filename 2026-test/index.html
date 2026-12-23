@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#090a12" />
+<title>ShitBot Wrapped</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #090a12;
+    --p: #1ed760;
+    --s: #a855f7;
+    --soft: #c4ffd6;
+    --glass: rgba(255, 255, 255, 0.075);
+    --border: rgba(255, 255, 255, 0.16);
+    --muted: #b6bccf;
+    --dim: #7f87a2;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    position: fixed; inset: 0;
+    background: #04050a;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Inter, sans-serif;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #app {
+    position: relative;
+    width: 100%; max-width: 460px;
+    height: 100dvh; max-height: 940px;
+    background: var(--bg);
+    overflow: hidden;
+    overflow-x: clip;
+    display: flex; flex-direction: column;
+    transition: background 0.5s ease;
+  }
+  @media (min-width: 500px) {
+    #app { border-radius: 28px; box-shadow: 0 24px 80px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.08); height: min(94dvh, 880px); }
+  }
+
+  /* Animated ambient neon blobs */
+  .glow {
+    position: absolute; border-radius: 50%; filter: blur(78px); opacity: 0.42;
+    pointer-events: none; transition: background 0.65s ease, transform 0.8s ease;
+  }
+  .glow-1 { width: 320px; height: 320px; top: -90px; left: -80px; background: var(--p); }
+  .glow-2 { width: 340px; height: 340px; bottom: -110px; right: -90px; background: var(--s); }
+  .rings {
+    position: absolute; right: -110px; top: -40px; width: 320px; height: 320px;
+    border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--p) 25%, transparent);
+    box-shadow: 0 0 0 36px color-mix(in srgb, var(--p) 8%, transparent), 0 0 0 72px color-mix(in srgb, var(--p) 4%, transparent);
+    pointer-events: none; transition: all 0.6s ease;
+  }
+
+  /* Story progress bars */
+  .progress-wrap {
+    position: relative; z-index: 20;
+    display: flex; gap: 4px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 8px;
+  }
+  .p-seg {
+    flex: 1; height: 3.5px; border-radius: 99px;
+    background: rgba(255, 255, 255, 0.22); overflow: hidden;
+  }
+  .p-fill {
+    height: 100%; width: 0%; background: #fff; border-radius: 99px;
+  }
+  .p-seg.done .p-fill { width: 100%; background: var(--p); }
+  .p-seg.active .p-fill { width: 100%; background: #fff; transition: width var(--dur, 7s) linear; }
+
+  /* Header row */
+  .top-bar {
+    position: relative; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 18px 8px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    background: color-mix(in srgb, var(--p) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--p) 58%, transparent);
+    color: var(--soft);
+  }
+  .ctrl-btn {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16);
+    color: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12px; font-weight: 700;
+    cursor: pointer; z-index: 30;
+  }
+
+  /* Slide stage */
+  #stage {
+    position: relative; z-index: 10;
+    flex: 1; display: flex; flex-direction: column; justify-content: center;
+    padding: clamp(8px, 2dvh, 22px) 20px clamp(12px, 2.2dvh, 24px);
+    overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+  }
+  #stage::-webkit-scrollbar { display: none; }
+  #stage.stage-full { justify-content: flex-start; padding: 2px 18px 8px; }
+  .slide-enter {
+    animation: slideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    width: 100%;
+    display: flex; flex-direction: column;
+  }
+  .slide-enter.slide-full { flex: 1; min-height: 100%; justify-content: space-between; }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.84); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes pulseGlow {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 18px color-mix(in srgb, var(--p) 60%, transparent)); }
+    50% { transform: scale(1.06); filter: drop-shadow(0 0 32px color-mix(in srgb, var(--p) 90%, transparent)); }
+  }
+
+  /* Typography */
+  .kicker { font-size: clamp(15px, 4.2vw, 19px); font-weight: 900; color: var(--muted); letter-spacing: 0.03em; text-transform: uppercase; }
+  .h1 { font-size: clamp(27px, 7.4vw, 36px); font-weight: 900; line-height: 1.06; margin: 5px 0 clamp(14px, 2.6dvh, 26px); letter-spacing: -0.02em; }
+  .accent { color: var(--p); }
+  .sec { color: var(--s); }
+
+  /* Glass Cards */
+  .card {
+    background: var(--glass);
+    border: 1.5px solid color-mix(in srgb, var(--p) 45%, rgba(255,255,255,0.12));
+    border-radius: 22px; padding: clamp(14px, 2.2dvh, 22px) 16px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    position: relative; overflow: hidden;
+  }
+  .card.sec-border { border-color: color-mix(in srgb, var(--s) 48%, rgba(255,255,255,0.12)); }
+  .card-accent::before {
+    content: ""; position: absolute; top: 0; left: 16px; width: 52px; height: 4px;
+    border-radius: 0 0 4px 4px; background: var(--p);
+  }
+  .card.sec-border.card-accent::before { background: var(--s); }
+
+  .hero-num {
+    font-size: clamp(64px, 18vw, 90px); font-weight: 900; line-height: 1;
+    color: var(--p); letter-spacing: -0.04em;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(11px, 1.8dvh, 18px); }
+  .kpi-emoji { font-size: clamp(28px, 3.6dvh, 34px); margin-bottom: clamp(6px, 1dvh, 10px); display: block; }
+  .kpi-val { font-size: clamp(22px, 6vw, 29px); font-weight: 900; line-height: 1.1; }
+  .kpi-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; font-weight: 600; }
+  .kpi-lbl { font-size: 10.5px; font-weight: 900; letter-spacing: 0.06em; color: var(--p); margin-top: clamp(8px, 1.3dvh, 14px); text-transform: uppercase; }
+  .card.sec-border .kpi-lbl { color: var(--s); }
+
+  /* Bars chart */
+  .chart { display: flex; align-items: flex-end; gap: 5px; height: clamp(135px, 21dvh, 195px); padding-top: 22px; border-bottom: 1px solid rgba(255,255,255,0.16); }
+  .chart.dense { gap: 2.5px; height: clamp(124px, 19dvh, 178px); }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; position: relative; }
+  .bar-val { font-size: 9.5px; font-weight: 800; color: var(--muted); margin-bottom: 3px; }
+  .bar-col.hi .bar-val { color: var(--soft); font-size: 10.5px; }
+  .bar-body {
+    width: 100%; border-radius: 5px 5px 2px 2px;
+    background: color-mix(in srgb, var(--s) 68%, transparent);
+    transform-origin: bottom; transform: scaleY(0);
+    animation: barGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation-delay: var(--d, 0ms);
+  }
+  .bar-col.hi .bar-body {
+    background: var(--p);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--p) 70%, transparent);
+  }
+  @keyframes barGrow { to { transform: scaleY(1); } }
+  .chart-labels { display: flex; gap: 5px; margin-top: 6px; }
+  .chart-labels.dense { gap: 2.5px; }
+  .chart-lbl { flex: 1; text-align: center; font-size: 9.5px; font-weight: 700; color: var(--dim); }
+  .chart-lbl.hi { color: var(--p); font-weight: 900; }
+
+  /* List rows */
+  .stack { display: flex; flex-direction: column; gap: clamp(10px, 1.8dvh, 18px); }
+  .ms-row {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--glass); border: 1px solid var(--border); border-radius: 16px;
+    padding: clamp(10px, 1.7dvh, 16px) 14px;
+  }
+  .ms-badge {
+    min-width: 62px; text-align: center; padding: 6px 8px; border-radius: 12px;
+    font-weight: 900; font-size: 15px; color: var(--p);
+    background: color-mix(in srgb, var(--p) 18%, transparent);
+    border: 1px solid color-mix(in srgb, var(--p) 55%, transparent);
+  }
+  .ms-row:nth-child(even) .ms-badge {
+    color: var(--s); background: color-mix(in srgb, var(--s) 18%, transparent);
+    border-color: color-mix(in srgb, var(--s) 55%, transparent);
+  }
+
+  /* Record cards */
+  .rec-card { padding: clamp(14px, 2.2dvh, 22px) 16px; }
+  .rec-head { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 900; letter-spacing: 0.06em; color: var(--p); text-transform: uppercase; }
+  .card.sec-border .rec-head { color: var(--s); }
+  .rec-big { font-size: clamp(22px, 6.2vw, 28px); font-weight: 900; margin-top: 6px; line-height: 1.08; }
+  .rec-who { font-size: 15.5px; font-weight: 800; color: var(--soft); margin-top: 4px; }
+  .rec-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+
+  /* Split bar */
+  .split-bar { height: 14px; border-radius: 99px; background: var(--s); overflow: hidden; margin: 12px 0 9px; }
+  .split-fill { height: 100%; background: var(--p); border-radius: 99px; transition: width 0.8s cubic-bezier(0.22,1,0.36,1); }
+
+  /* Aura hero */
+  .aura-box { text-align: center; padding: clamp(16px, 2.5dvh, 26px) 16px; }
+  .aura-emoji { font-size: clamp(56px, 7.5dvh, 72px); display: inline-block; animation: pulseGlow 2.4s ease-in-out infinite; }
+  .aura-title { font-size: clamp(20px, 5.8vw, 26px); font-weight: 900; color: var(--p); margin-top: 10px; line-height: 1.12; }
+  .aura-tag { font-size: 14px; font-weight: 700; margin-top: 8px; }
+  .aura-quote { font-size: 13.5px; font-style: italic; color: var(--soft); margin-top: 8px; line-height: 1.38; }
+
+  /* Podium */
+  .podium-wrap { display: flex; align-items: flex-end; gap: 8px; height: clamp(225px, 31dvh, 295px); margin: clamp(14px, 2.4dvh, 26px) 0; }
+  .pod-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .pod-name { font-weight: 900; font-size: 15.5px; text-align: center; }
+  .pod-cnt { font-weight: 900; font-size: 14.5px; margin: 2px 0 8px; }
+  .pod-pillar {
+    width: 100%; border-radius: 16px 16px 10px 10px; padding: clamp(10px, 1.8dvh, 16px) 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.09); border: 1.5px solid rgba(255,255,255,0.28);
+    transform-origin: bottom; animation: barGrow 0.75s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  .pod-1 .pod-pillar { height: 70%; border-color: #ffd43b; background: rgba(255,212,59,0.16); animation-delay: 240ms; }
+  .pod-2 .pod-pillar { height: 55%; border-color: #c0c8da; animation-delay: 120ms; }
+  .pod-3 .pod-pillar { height: 44%; border-color: #cd7f32; animation-delay: 0ms; }
+
+  /* Quick jump footer nav */
+  .bottom-nav {
+    position: relative; z-index: 30;
+    padding: 6px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .jump-row {
+    display: flex; gap: 6px; overflow-x: auto; max-width: 100%; padding: 2px;
+    scrollbar-width: none;
+  }
+  .jump-row::-webkit-scrollbar { display: none; }
+  .jump-pill {
+    flex-shrink: 0; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.07); color: #e2e6f3;
+    border-radius: 999px; padding: 5px 11px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+  }
+  .jump-pill.active { background: var(--p); color: #05080b; border-color: var(--p); }
+  .hint { font-size: 11px; color: rgba(255,255,255,0.42); font-weight: 600; letter-spacing: 0.04em; }
+
+  /* Lock screen */
+  .lock-screen {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 32px; z-index: 20;
+  }
+
+  /* Heatmap (GitHub style 53 cols x 7 rows) */
+  .hm-grid {
+    display: grid; grid-template-rows: repeat(7, 1fr); grid-auto-flow: column;
+    gap: 3px; width: 100%; aspect-ratio: 53 / 11;
+  }
+  .hm-cell { border-radius: 2.5px; background: rgba(255,255,255,0.08); }
+  .hm-cell.empty { background: transparent; }
+  .hm-cell.l1 { background: rgba(30, 215, 96, 0.28); }
+  .hm-cell.l2 { background: rgba(30, 215, 96, 0.55); }
+  .hm-cell.l3 { background: rgba(30, 215, 96, 0.82); }
+  .hm-cell.l4 { background: #1ed760; box-shadow: 0 0 6px rgba(30,215,96,0.9); }
+  .hm-months { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 800; color: var(--dim); margin-top: 7px; }
+
+  /* Race SVG line drawing */
+  .race-line {
+    fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 800; stroke-dashoffset: 800;
+    animation: drawRace 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation-delay: var(--d, 0ms);
+  }
+  @keyframes drawRace { to { stroke-dashoffset: 0; } }
+  .race-legend { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8px, 1.3dvh, 13px); margin-top: clamp(10px, 1.8dvh, 18px); }
+  .race-item {
+    display: flex; align-items: center; gap: 8px; padding: clamp(8px, 1.4dvh, 13px) 10px;
+    border-radius: 12px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    font-size: 12.5px; font-weight: 800;
+  }
+  .race-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Sacred Holidays rows */
+  .hol-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: clamp(11px, 1.8dvh, 17px) 14px !important;
+    border-radius: 16px; background: rgba(255,255,255,0.065); border: 1px solid rgba(255,255,255,0.12);
+  }
+
+  /* Interactive Quiz */
+  .quiz-head { margin-bottom: 6px; }
+  .quiz-box {
+    flex: 1; display: flex; flex-direction: column; justify-content: space-evenly;
+    gap: 10px; margin: 4px 0 10px;
+  }
+  .quiz-card {
+    background: rgba(255,255,255,0.065);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 18px; padding: clamp(11px, 1.6dvh, 16px) 13px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .quiz-q {
+    display: flex; align-items: baseline; gap: 8px;
+    font-size: 13.5px; font-weight: 800; line-height: 1.3; margin-bottom: 10px;
+  }
+  .quiz-num {
+    flex-shrink: 0; font-size: 10.5px; font-weight: 900; letter-spacing: 0.04em;
+    padding: 2px 7px; border-radius: 999px;
+    background: color-mix(in srgb, var(--p) 22%, transparent);
+    border: 1px solid color-mix(in srgb, var(--p) 55%, transparent);
+    color: var(--soft);
+  }
+  .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .quiz-grid.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .quiz-opt {
+    padding: clamp(9px, 1.35dvh, 13px) 6px; border-radius: 12px; font-size: 13.5px; font-weight: 800; color: #fff;
+    background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.16);
+    cursor: pointer; transition: all 0.2s ease; text-align: center;
+  }
+  .quiz-grid.cols-4 .quiz-opt { font-size: 15.5px; font-weight: 900; padding: clamp(10px, 1.45dvh, 14px) 4px; }
+  .quiz-opt:active { transform: scale(0.96); }
+  .quiz-opt.correct { background: rgba(30,215,96,0.28); border-color: #1ed760; color: #c4ffd6; }
+  .quiz-opt.wrong { background: rgba(255,46,99,0.26); border-color: #ff2e63; color: #ffc6d5; opacity: 0.85; }
+  .quiz-opt.dimmed { opacity: 0.4; }
+  .quiz-fb { display: none; font-size: 12px; font-weight: 800; margin-top: 8px; color: var(--soft); line-height: 1.3; }
+  .quiz-fb.show { display: block; }
+  .cta-btn {
+    width: 100%; padding: clamp(13px, 2dvh, 17px) 16px; border-radius: 16px; border: none;
+    background: linear-gradient(135deg, var(--p), var(--s)); color: #06080d;
+    font-size: 14.5px; font-weight: 900; letter-spacing: 0.02em; cursor: pointer;
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--p) 38%, transparent);
+  }
+  .cta-btn:active { transform: scale(0.98); }
+
+  /* Duel Modal overlay */
+  #duelModal {
+    position: absolute; inset: 0; z-index: 70;
+    background: rgba(7, 8, 15, 0.94);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    display: none; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 16px) 18px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  }
+  #duelModal.open { display: flex; animation: slideIn 0.25s ease both; }
+  .duel-pickers { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin: 12px 0; }
+  .duel-sel {
+    width: 100%; padding: 10px 10px; border-radius: 14px; font-size: 14px; font-weight: 900;
+    color: #fff; background: rgba(255,255,255,0.1); border: 1.5px solid rgba(255,255,255,0.25);
+    outline: none; text-align: center;
+  }
+  .duel-sel option { background: #121424; color: #fff; }
+  .duel-row {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+    padding: 9px 12px; border-radius: 14px; background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .duel-v { font-size: 15px; font-weight: 900; }
+  .duel-v.left { text-align: left; }
+  .duel-v.right { text-align: right; }
+  .duel-v.win { color: #1ed760; }
+  .duel-lbl { font-size: 10.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; text-align: center; }
+
+  #confetti { position: absolute; inset: 0; pointer-events: none; z-index: 22; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="glow glow-1"></div>
+  <div class="glow glow-2"></div>
+  <div class="rings"></div>
+  <canvas id="confetti"></canvas>
+
+  <div class="progress-wrap" id="progress"></div>
+  <div class="top-bar" id="topbar" style="display:none;">
+    <div class="pill" id="badge">SHITBOT WRAPPED</div>
+    <div style="display:flex;gap:6px;">
+      <button class="ctrl-btn" id="soundBtn" type="button" title="Son">🔊</button>
+      <button class="ctrl-btn" id="pauseBtn" type="button" title="Pause">⏸</button>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div class="lock-screen" id="statusBox">
+      <div style="font-size:56px;margin-bottom:14px;">🔐</div>
+      <div style="font-size:22px;font-weight:900;">Déchiffrement AES-256...</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:8px;">Vérification de la clé locale dans le lien</div>
+    </div>
+  </div>
+
+  <div id="duelModal"></div>
+
+  <div class="bottom-nav" id="bottomNav" style="display:none;">
+    <div class="jump-row" id="jumpRow"></div>
+    <div class="hint">← Tap gauche / droite • Maintenir pour pause →</div>
+  </div>
+</div>
+
+<script>
+window.__WRAPPED_BLOB__ = {"iv":"Zxz7F0Tqehz64fN3","ct":"f5xyxZgW5y0E5s-HYewX9rnyBh6CMEe8XZnyzvFlwzK8OyN31wgUfj4fxNoAagVDIj92EXANDUA3ejfBOOlpiEarwO0YMYM_cTMnaPJdryMeiD17fOj8lQRkZ76QTMK5mvLeuRctXN3xS9pxTNTs5MBxygIaast3dUIzjtDBw4-dPY_ZrwEd7CQTJmu4fXPNVZv_pArVvN0HQkC0y2xPyMZfo3l0cnhKO6dm3arLRreLVmWPBw17LLNRwCsXcjQIs0BwB2Rc5oOnAYTWMB1qK10ltvMU2L8H2eLYfrGkKePxc84mfpMBWuInNZTnIqQD6gseuP4f_eZKFFfdSFOcN8VIgH9jxKFn569SBayjBYO36b5BHVqCg52E2fiaoqsua8vg6RIvzoyVPgmRLuImRhZiXIXSjSa9aFjt2IRRyNKPC3EmyEfwSyo8ZGiQQkgs1I7TXF4mNoaonYlddHGxR3quYOFn-vm_9053OW88zq1oj7X_58CmMxdi9Kq_4m2bVoi-PShqV4uhUv5ulJqzL32W1UZ0KjFjrFA40jMekLYOzNfvJT-hH23swIKK76E5_xXGDW2I1kQrC9nPMEWN9qUrQgz8YICOSIP3M7w5Gsz2adGBxg8SMRIupvxVZ6XgQr_10PQcqzbi0_HQMx4AlrwSMJUtmeJIrx8avAEGP3Si4MK0STctnPa1gIJwxx-MS4_gt5YQ-JCfx8bPu_dm3xM3K_wtiXOEaPtZQzp6DJeyHje8q_Q9SYiEhVKh75pgGBcICIFyuST_j_WO539EPgiogjcGVnbfKQHPyrOtMulV4TTq43-QUQKNsVBnLs0N_GjJaT44c4X8FAxFbn05nnOD2rps9LN7v9zDriOnVcagg93tEjzHicwQttoqnbsDBMYJsUeOKL_Y_sf7YFUmhxc21gR-2kIlJ94KGo4fxEXHEOy0cESdoFDOtYdVogE0tFrNjgV7hKXIyahx_mCvCsXUpHdJccVvE28AR5_FBUc0Rjamxh3mYSXxJulHwmfKVDZER36U-4ao9k7EOMmlWmkmkBBZuGI3h0gBnQw_3ikFksjdST0tU9jQp5DWa2bOd5Qz-MNu-g8I9hh6Z12I92mKo9Smuhd_TlCoAwgv1lk7JVUcKcNNCPWZy27GPhVqduTlkjW2E3tUH69iaFsAtFRMMtVcxfdWant7dE6JxUQbUJqvmSGQOVSRrdJdKEHNh1JLlrc-9MrYLzwEUx1AJO4yr66gzsTl5zkMls-kjoUG6q6YUycAA4TWqaqGV2wZskUkKKoT_oha2gyjiB8XzQgp_4zt7Jc5HXl6ZvVkTAWSf1DmV5oCYpOW0BZjBea9tT01J7utSbN7Dd-L8C_SVwhliZzwn7nlkofLTfzK-13n58cP07a1QRnew9CxU69A9PtcrCpsIvEVgwHRn-wRwE6fExALadV1Hz77J4O3R3_y_NoIjW5LlxVHoAWFFfky8s_IaVd_IWVYKfbIXuuS9CGVRWc03USrww9ZXbPwWcvVD5ah8-iKNlX-QO5MmwqtUrxtb6ayn7GWDj2HhapeWQoLvYZliQ77m2EsKSSAnDw3td0tyTwgNgK9y9xD4i_9cb-sp9QaPqjV-hTQPivbN0xi2qxKxUcCSp49NOxWobLP1HUUZv3__8b8V_dcrIqO_ce8i5fhBgUNH_Jb07eC6hqrveB5kx-sa2khVtPrcHRam0GN1JpmFrN3EBoOIudeKZpRA3j_ZrCT8atNyV6i4yoHI-sMw5TKPARkZo8dGK4-ZE43TpyoGi-Bxv8fwQdx3ga4iCXJevAtC8uPnc_QQhDAEcTkIwpdmLR-KccUMzop-X2qLZ5v7UfLY2YJxEHWzduKHnovyrbSLFvyZr-92cGOHR_XjjtRf6FSczaDAgjSRNDQ5PTNgjm7H-mfAl2EmHcMMjPqwwWI9orW2oO9hhBAPnSCbH49Z0xCqqVsLE5ZDpeUfRhETVuT1MVURyBYD-w86qXSA4dncX1ScyzIydmMxUhwbkL7GxdryLCFlcC5UZ_TsDT_aLJYKE2OiX8gz-pve0z-GtdL4EYKP98NY57FNjXPXVMZhNAtEJ0jY3PElGrC70bvbcAuMlMDo-dh1bEn2_CwoijkKoltFizQHEly-Ofy815G_TOF-NhAst7tD6pOK--MUExWw8fZeq4KoJfwJGZx-bmBx359wVpf8s1UaJKq9sVrRxmxqaOycIJ-sigJHbNsIv8CW3CKQgTKxXLNeTVrfXBrB0pbcyDHQSk1DIP1k6sqCX61zDSMwZszd-SBtQXSaWCy_2JxQK-S12s4FCdIl8GGn1CnWCCS28L-e19urG4IafaeUKkgnyX6dLrZ-_TOvLAjx8NiAD-gPsLRe2DEAThbS-N5GkLaOwbw-LCFJZGCG8rINIjdqgDNe4vttKydgHjENpdzZ9FEjek-6HrWv9oE0DX-G1vJ3U7Zb2m5JV8EltsrwXs1zmoCCRzrvJeF9-J4VrR6Ijk0CoFqUSSU9OLhXLysha3t7ZL8nweC4GIHdAzpDrp2z0URESnxZ44gnK7LmpjvaMyb7kzrLU5z0JZCtmxKhPd2XBIZy_TBYrYQ9iuVTjXY_XCnkItJ03yOIBid0eGeWxPlBhOzthWdHPj1aJn88kjv9-o0C_f6fZqD1Fe1tyf5PwAC9xh2aP1s7VkXD-kUIlQrirDUkJIUPVbN4NmozXDg2xo6Elhkd3Id1HHoyuoPyVS_H4qHT3WdURrEKA31CETScKdJLBTJY1haD5oWyUuoKdqgWB9q-oJRoyprbvXLyPsteakoIFOEOyuROobi8WkrwgS5w3nE0ljQUIj75H7qHdIrlGRVmkvNkbmkqJCoxGKFqrUFAyI1bIL6hZyZOlba9FTymhlayAYcY16xKsXIpLMJJlaLc2W70LC8hp4FeCIUkCDps3D9qiztNmyx137Bxlra52jZS8VYUFjBItJLLDSNFFK9r4At2T9yLncuigGRu7MLsM_H7TvDHBNsgpSAyVUjJbDi3ux5rPVcGAWOrzrhrzEIbAtyr3PtXvCBRUvYNre00Fxe3-lvkR_TYoA8IPTk5Y1xtwzvpLHVSUnEB1i4YX2ynjPRj-aB37Bb5UrJdx9tgFj5OJY-O9A3y9-Meq1ORNBQIqGAoRVcMyBJqjvuDueYaQGHUhwhZruIIHlhTw_5y_air08KYRP0zz_LE38NzoviLGZ6LscZaoVA_v1WQaDEgLyTkxRfTdx-WL4jbTeQw83ffD-swos00pfXyurVO48KBzYQ3cCLcvOCk-9eAW4hlhqiYgYOJ3UOB81lrpL5t-_HxkrK6Lt45bzEFD-FZPQc9a3PZ90dKUVU8cElnAxaEM56hjKyqDLgCrb-AjmlGVACIPfmn1mkba4VB8ORRbC_8FoZqGzOlkm3OndNBITCIHUsFfErLJHN-W36dwkCGHrlZ5I0hIakrxk14scKwcDC4dy6MZCX5TUUmVWt4BPkWHT2O-tPaxNBlxG7A0cXoWoQRe3Equ4bMIeiioOdOqT_oDw_RvylWJgNZtWFokA7CNkLlAqQVBL_-MvLecrSF0jQXnj5xyvsomN5HNzWG-SgCfLE23viI9PtmTtgZpg5dKli7DdRikjzRNq4E8hn70t-yRlo3Ax050-M5kZUATX2Om_KmN7_jj4HYhB0g_YDmYrEqcF2FUPQA5Hmf_Lj30WQT3vuph7VyoaUA3DB4O5WcTP8aL87_PRkVqdlAWtaxiCU66ETTh1kun72N_l7pvoxKvZtbU0B-DOeQ6NCMMgeHwFBT-apqDrxjCjybyjtadc-YIXXsnIxtVQQn-196kcozqWvLj0NOO2FT-fmTEKCbN5lqAGCpjQ2Z7UNpOSUFZrgBkMiMSQuzU2Xv2uX3fe1WXp3ECVvCtAGp-4NRXf_VHkx_FVB4FA4X7whMoDiZKZb_QVZMhKUXB_SljcRX6D4aPyZqPQM_skjiE2kVg5TQbptvZ9603zksWVYSUNRY4O7dCWFWBrFpOONJVuAYv-3uunw-aGQfjEySWJvurjkVUn8kNMojsAEEh8TP1lI1iySQ8n4f-0wV9t9s3hZ3naIcSmm0GucbXdWfFI_c-tcOwy1t8O7DF_o34OkUUxpD-SYrhAofFZCHrCGqEME7c-Mnzw86Bv6nUSHPPlrF-uB526ZQz8LwIJJyJTtYN9x1NsIijxLIjtvHEZDS372JqTY5emN2Ee9VIkO3VjpPM0OXNEOA0DMlE-JwPt1L7qf6kqCgjRWUczHjIqtPvI3_VMUywIw6nyW0_Sq_vBFJnYSRL95iKt5NC4oxgpQIgjBWXGo75DxWBfbJ76U29KACsZ_aHw-_kgkJj3XFG-2YYl1ELYVuUj4w88Pkso9QVtAKDrupxDk6pXyHG0OcxMHXG8uit0rWs-d8evvx76MRjxlytda8-2Fpd9ycRQd6gNDJG7eg90F9fVuLZyTpM_JLVQ7e6vxGcH-7egz-pzq9ESTnmfen7JNzvM1oe84Tlz_kp961u2AxGc7vn3EMVXiazv9uOr2fzynrHY4_TD7dDmnBvDDz9FPt_f09u7iUowcv4CSQuhz9AKDCiROQ3yual77rdgkXDmHbbQNcvfiCMWjZHI5JSY6eHbIfGRVglcO83eQS389R6NFQrxQ4guaANnAlxvvrcioECFz1REZGenibXRH_NJN7tPbFqLyvlQOgSFwF1jjSSZQEm4WmuHwmbzTB4jxwtiAR_ptmgC99BikfyQSYHLM894s3sQFlRazsHrJ3FAmLkKccu7nFTnBc068KM4DYNThmXtmB2llOWApe96i16qIdpoTJTUYzDTFdnw-cM5YtFE31Q8Pk4DhPlur3-gME2I69PxCl-EGt0r0uMU-secEN37ZsyppvdzKU9znG2TVmHKzA9mMY5WbK57Vff1WsTcWQuCAPKfaUUfHW_9sfb7s2uRNkf2R2CFKtcfz5S0i9o4B6fP1aZ6jBp3XULnGZvn4wo2QjSjjtcm1gFZfRvxvL5lqALAFfWl09ilXZISq2qBjDOfXNqQjyDHtxcXBzc8I3vhpB9_CBbNJr_qBNH1MvA94uOS6Dcqr8VeWNVMUBXQ9-j57IGCvKtFyfLQjTyy72accUHpUlq-OknJ0Mq43wD0NYvUTcj9bEFTFoR3QAIo0Eonp2H3F8tepvbTulQBpQb0CxJPpn4N8jYxyEzFO8kk_3OGmxfLoia5Pm4y-6yWGsrWmIYt2RysxFLqahwcKv5TM9c6YPbVhoyd9AlsI8PZC9LhWW6dCRHvwhpkIHOq2Ej_dlT1SW5nvexVWVNyUxjUXayc-AYu6m6FNp9yst1mgAPCudFjqzTIOYUUWGcBBtg-5UBz7XSMUAY0yD_ZXI4iG2-Nd70f9-c-QFl69W33GiQ6stKZnMD9iQuULO7BTaGlmG65T-NA93Bs9dRJt0t8HwJpyzvyq3FGuVF6y81idQ7c9XC0zEdWre7TuEKTcBbosr78kvW7dBvikDvt_FgvqogUlQMPoxSDKufrunE5QQMh_uLsEI5PbB2jaDkdOx-SP6VT6HHJOL_rvPuhDPwVlm8r0ui65a8IlqrVZa62B3CSctq-zuAd2_uFtvsgeQYgNKQfRHp7mrZmfwzn6mOZQRfYiFgg3R-Qggiva3ft-NMm92Ph75FoLOUNO_TJ8UpnBhrMkzHYpq9TnEqRMud5fW2Cmi2nK7wkA9dBkN2vWVHir35s34H7MzXvRCFAh6LveA31URwEyLUw08utNTHMzDyPgpokk6SjessVY-PihRaaegXja8JA34ATXo2QJ3UTjR98Nx1JLJ31NgHEJGzyfwtzGhG5q8agslTKhPo6-OPuos8THbZMiquHe3DAP9UdZOo0QCJ4eute89-jxCJfOx8e52Flbs-2ec6b89tYu7JTYun9gcDwM45OzRpHY-VSGqz7fLwTBoNIOXnsM2SFD8Yb7TfX3pmgOtDp99X_7BKhx3IfEreJM45YfU0uL3VkLlkMjcXm0_0bbjlnxdUz9eGGdCDK4ViRClQvW2U45CLyld9n96YPrj86l5aMuukqhrrtHxHSdcUib1WVazzrjp5GRrB0qdTPTD1V89AZntMFTTBjFSPAPAxXjKbtOaBqUwR-rEr1HQxb10BLuo5zHDmzaCTgBAVm-LNJ63rNQmvqzV7dRfsBy510ud3ET-oUe6i8MzRBoIerzC6QnYxuhpY-qLae8kcqsfcEeT2idkC9Evb1J2YBKDqLciiKTbte4O9MPeHPo3GSPN7xLuz-4FrDCnjQuXNjSfrcrbKpiwo4m68At-YdYxPjKFh6PyiuWCCuRiTFqrJShCcxIQ6am0OJwm1oqT9rM0lxjQr8DIETHlSwtkkpAprhHXACiOUV1GMCbP0tfAliAQh5t8ihtqkmQQCRUOTPuSkDAmU2EYQ0KpbZqLA4mF-8NaMHilAGrwd5BHphLd2gyAQ5U8tJHFbiGbcxqBE6ROPfMRyj03x9yZ50B-elZ6YpwtzKubdnAs0TkXVzbVeGhao89Cd72h4d_HngaHEjahBkmMZLp5Y--g-xjCy5C_OqxzP0cB5-y4G7Zzf2BH_hrt9Bub-u4jYjYHps3L1r56bqC9rtCTbyMlaqBD58adjv-Y2i91f-lgeZCJ0mhcj6Lrotff3xqoCK_JzhTidEsss0-pdgnmjJtNSZ6Jc5Acr3SqvsncoIg_W_M34p1WOxYzdh5sQW4hE2-pGVwYAIG1kXozAMPZxTng_0MMzIcf6T7wPdhRxoliGV030ny1G-XslW8LNdzZXjwJ3Dr2nAVPOBmqmYuSaX02Gd3alUTR0_42crt59cH4AFgbVDz5VN-Bk54sqGkBlxADVRkz4wTN659qZq-jYpxt8_9RuKavNr-tCWjtjlTeP69lb5JGkhMRkq4vjBegBKUQmHWfbPlxmzOncCoj24FF-KDlRWHdYD5-ipM-DtzRrjg1pnkJEoxcmovqBobbEP3i5RuP1Nhz_uISgnLk0fH_93WwFXUXckDUBgnHN3RNECbzWWWjApYQnzmnNGh1QSna_uuxIZf6PcKxvfk54bDzAgmXadJRqVaN2IjjLkqznhVGmTlMrqrGQ7EspcS3NCLXEwox7Nu3ilkUGQKjxBExJ6jU0xpI-amSHTqjuoed7EsF4gkiQ7Je4aWw73XSJI_M9dk3ZHi28dfofCQow1I02TnePC9NYOLxoyuorOnwVdMp9FEVKAQ4LJruKcPfObHQRri8pp89UPWQ68CItlT5a6uXteC-BNimZH1v167kMesAMK1Q88NJTUhrsy15BoaF6_FGD02qd1XLBlJccz_czgYD9DK9Imc6Vzmd3s95rVFzgBXyvqQ95SCdtd3LXGznPBk75yTK_LXtnQXUffhoiKHuwAag9GdSrZIPWweGRk55M25bzeUjBP4tNTRJGZE0FprgwkgJzpvf073XPMLC8dKyU5psjjzQETc0sck7juVuC2Ec8oDoTyhhCwYsQT9-X8Vvd0Knt-b2FsLoGz3Vs-9hcqIxC3kmXI4DW7pvFzb-7AME2lZdPoKFpLO778N85dPe5SGoHxhGj5UEGIgfJoiygwnltHSf13ikE17JTvv7VagDFEkC6VGOGlNl5FYehsDCmWVsdHY11CAtDvoNhjrVR0OPbrCliBVXkB0PAjR1VqcP2wdGf8r914UVmc95UpvyT7exUlfl_8gHrn8KtzQSFklBDOsFjrkRqBmDNlf6wt0WwSlUFV03yrcB2S6cuptaG08-a7D21iE5735VOca8HNXYUsrX85rMdRN_9SqLvwMsxRdxl_PM6fT1GK63UFDtQ4ktmzZ0n0ybUu-BP5hTcNbiNQHbQmFWj2_mG4uMdcA5wCqW0nrRJfuZRcpZO_zqtBeD4cAHVHuYjhiXuu183LIDyNgq-pGeubjp3EZ5SfrewdJtonaTIvTiBNo7Tso588AtWiZPiUbWYwxQ0ReN4ebBcBtKxgZ02inRGMoDHAeerg0y6ZntjsSaRa3LTW1oc365H-XFH8zdTN4gdPiWwnQFwC8B5nK_wbTjEyPJox_hRzoR0vgEZ10EHs5p7RSIhjSTyslOkmaTy4o3ooLR_VGzhx0d_tElsg_3CkLwEJpNay64wxXPgOqi_9xHX_W9uHTvOBpblKpYd5Vghw0ZOayKdkw4vQE1zN8vW3A48J_r_VBK08fXax6Nr9Onxk4dBn9-RFaFBclg1iHLl9nLEPRTgyX988OP0Zh9X4irH2snP-8oMSY2Y8y4N1WKo2GNuS4dCW4lUUqRA_ZS_elUqUfPIC1St1brjNDglAHzIIUjbsxZYepeJDAqDEthzj1lwFMeG4kE7FhXg60jabn18VFkqxRx-ZOuIT5M5SEn7e-kPxLFqyfAahtP-5YKaB_Qjr7L-KYnbpcS-YKg2WHBHv7Hcl7bcJBSdOzCXegE-1FR556FiOjgSpJSUjkThmFcszZNjfuXijOgEZFxb7W7R6AmekzarSMWLcjB4Tzsse1AjZ27IEaYqc-ML8FWXE6xJYff4pjhxjxZHYC6sLqJw2rcDEPJNxXLNTPssuBbm2LoZbEN0Lv9QIpOQtsf0kaDcS_FQMMEKvzP9u6p531N676YkJmlumWJ5RdkOv07qUs6ISSpP4rF6OAPj-GY7dh0oKvJO5C0u2YYHnWbMRhezApjN4B4lcXfQXguc60UDeuavRREg1JA6YnclM9x3yTrxptlt_AiYFOJEnXfZdYOI_f094whczyqvUjRoq8Ip63QN0C-NI6x5G-5mihT08WsQdchZTPPyT1WBigBerrsK-ErNAuAFGGXooON9KlPe_CN1wYfACtzz5sMZLXc5brddxcSFI8VogWfX_7Z9rn1DPizhDc_xD_vzcokIkfeXrRWlsw9LDAD5McJ3jFgEuoFT-y_CsxFyb9b5qgi0Oxz1RsfX8KM7UCoPPyIj4vyEkceQLXlvIM-JlWGrzx_i8XCIvJRS_jn5beuzURE8rsyQ4QBCtooOklwSuCaTEVsRGeD31lMbJzfbx2jMSw6vwe2Yonn_tNEHBidAZEzkY12Whs2JYhyKfVDalqvkO-aa7f2kwfPhJWOHVxmdeuG3FC4LCFjmF4eV9bOeJkaJY7r1FCcZRcvHafjqRzp_B1uGi0snP4IZKaqPQXt79ErQ8asj3Ndjo0K8Hi4XxFJC3e-YK6rt3jom_S42MBn9CdHM4VDjheo0N_m-omPeGhkCh3xqBxZbBEMUAgpaV-Iq2LjqtzhjiEaoVL33cGCN2Xhm4GDZk0rFkWJCg2I5MrOZBiZumY8KpIXinkAaoCf5AyMl_sAQyW26b9JubaFNJHN24VOL4lLUDXtXvAaG2G-tvyh3QDx2s9UB7tyIbwZcbnM_Z0_Ibv4EVO12WC5Jlnnca9udggK0MoCxvKKJWkhnljpMoSyHhel44B4bIbJfknmyGD8W4yb8634HganM_3oyjnLsLtTmgWjpBxZ-FYDRUYF3S-_YIzkWYx19YVWG96rHcT6toIzNez1X_BOuZwf1iTMgc4LbRnWn3JPxbscB3yrrwiKTO9IcUF557dv04mbnPeCcxn_i84Mp7tsjwTZdlz6cjVgpLgNRU2IxsgYJ3f1LGN7acq5oLMbGXGR7odR1t9bF5Lo2Rpdd6N4GH_J2kMDhZPilUO9BKuexed3o-YeI7h3T4pYYm7rSH1_9EbD80G3eckAZ60cS92Pa7j8Lx5n6wB0EO8WZyCvx0U7l74l2L8SRzUrQNaYMQMPluUm-JdYXPXYKrI1gsYMWlyLDR1VsF7GhUMIKRpm6psaHSlKhpiEKFzobS-Y62UwnnjPZ79aKy_becfGqroeGQt_WFZuI1m5J7-1TguGT4NVGAmn-aDZca4uXODHq_q1DZujS07MtSlxSwsJsip0EWZ_LadvV5AIGlicf5ly2iwCEQFerzA012KkV3_sYY7UeJQNgm2QZkUf3vtn28ZhaAc4b6i4ElmGlusDT3YCT8OV-tUhdM4zysrCkevT2-i3kRa_lzyisCmPJJ8mpyL0EjubNZIDxlHpFvbYFhyGnj-VKLdbTV7UO22IhszAcgFaRK2Lm_U4tGLOPhzxQuEyuXQPw9Qz79ISRgEwF76NaSHLJ3EXlOvMPWfHmvqYEqe1zz4umfo48JgjapJqJy-anB36Wz0DK50cyK8DzsUNtlqJQ42Zg8CalIZxLRVoNQvI6KdEckvzrmQtCRODemkmBIsLx_ISCjNUzniT1Fiq56oG1yqtEzsrlj94fKAMIYZnw3qf3izHdHaWIWfoiQUUXCj4Ks88Bd_Rw4hA2yjWNKgiV4RB6EJD3akF41_evShEwI5tzUkyiHxhIQc4JmcFMCEaf1UFTC_UScWWKfrE1kEvrZQyzUefyyka1kA3_gJT1jOjU-s5ZwvUU4Ih-LqLphfrdKvL0kCuXiFS7RM5VvypjKO_JdKTIMaHb4Va4KPV20EZl2b-J1gvox4AmuEtDGtbYiXppMci6A-xSh7oHXSPIycLoA8RYnEyQ6fqYQ1OTfhInKhbv8apuVjjexcu10m91xmm9k6sUqvYFuHmvzohtnB2jkY1pKVwLwhr7NyuM8IsGPgx9P-CWNQnxE5dStzoR5CA53eevVfHhUcCR4vWR8jmoqQTMuYRaGQru1xW3i-cFVAQj6VxV5XbwIGI644oHrsQtcAbuIdKErUKXwUSpePSUQKspau2A72QCjYf-ipOaYJiLebZRbrEutEpaf4VVNtJ3dYQjSVmaoro4YZRBitbuZ7Gw0VGvpfgdxD4hjeW8ZmETgHIT70l86oxlP7QR6vVV2EJhPpEBs40Ie0CV1gcN9pv-13cEux2LxP5oAhQHi8q0UuMJkpRQG3D1f93tS_zgBpFZSoKNcSWNTmGfws-FU3h3Q6vwtkc7YlR2moelKea64bYm1P6E30ENgRxdDJvUickg"};
+
+(async () => {
+  // Telegram WebApp integration (if opened inside Telegram Mini App)
+  const tg = window.Telegram && window.Telegram.WebApp;
+  let viewerTgId = null;
+  if (tg) {
+    try {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor("#090a12");
+      if (tg.setBackgroundColor) tg.setBackgroundColor("#090a12");
+      viewerTgId = tg.initDataUnsafe && tg.initDataUnsafe.user ? String(tg.initDataUnsafe.user.id) : null;
+    } catch (_) {}
+  }
+
+  function b64uToBytes(str) {
+    const b64 = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  function showLocked(msg) {
+    document.getElementById("statusBox").innerHTML = `
+      <div style="font-size:60px;margin-bottom:14px;">🔒</div>
+      <div style="font-size:22px;font-weight:900;">Accès verrouillé</div>
+      <div style="font-size:13.5px;color:var(--muted);margin-top:10px;line-height:1.45;">${msg}</div>
+    `;
+  }
+
+  function extractKey() {
+    const hash = (window.location.hash || "").replace(/^#/, "");
+    const params = new URLSearchParams(hash);
+    if (params.get("k")) return params.get("k");
+    const q = new URLSearchParams(window.location.search || "");
+    if (q.get("k")) return q.get("k");
+    return null;
+  }
+
+  const keyStr = extractKey();
+  if (!keyStr) {
+    showLocked("Clé de déchiffrement absente. Ouvre cette Story uniquement via le lien privé posté dans le groupe Telegram.");
+    return;
+  }
+
+  let data;
+  try {
+    const keyBytes = b64uToBytes(keyStr);
+    const iv = b64uToBytes(window.__WRAPPED_BLOB__.iv);
+    const ct = b64uToBytes(window.__WRAPPED_BLOB__.ct);
+    const cryptoKey = await crypto.subtle.importKey("raw", keyBytes, { name: "AES-GCM" }, false, ["decrypt"]);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, cryptoKey, ct);
+    data = JSON.parse(new TextDecoder().decode(plainBuf));
+  } catch (err) {
+    showLocked("Clé invalide ou corrompue : impossible de déchiffrer le Wrapped.");
+    return;
+  }
+
+  // Palettes
+  const THEMES = {
+    intro:    { bg: "#090a12", p: "#1ed760", s: "#a855f7", soft: "#c4ffd6" },
+    heatmap:  { bg: "#07100e", p: "#1ed760", s: "#00e5ff", soft: "#c6ffdc" },
+    race:     { bg: "#0a0917", p: "#00e5ff", s: "#ff2e93", soft: "#c4f6ff" },
+    holidays: { bg: "#100918", p: "#c084fc", s: "#ff731d", soft: "#f0d9ff" },
+    quiz:     { bg: "#0d0918", p: "#ffd43b", s: "#ff2e93", soft: "#fff3b8" },
+    records:  { bg: "#0c0914", p: "#ff2e93", s: "#00e5ff", soft: "#ffc6e2" },
+    podium:   { bg: "#0b0a10", p: "#ffd43b", s: "#ff6b00", soft: "#fff3b8" },
+    users: [
+      { bg: "#080d0e", p: "#1ed760", s: "#00f5a0", soft: "#c6ffdc" }, // #1
+      { bg: "#0e0812", p: "#ff2e93", s: "#c026d3", soft: "#ffc4e8" }, // #2
+      { bg: "#080c14", p: "#00e5ff", s: "#3b82f6", soft: "#c4f6ff" }, // #3
+      { bg: "#100a0c", p: "#ff731d", s: "#ff2e63", soft: "#ffdac0" }, // #4
+    ],
+  };
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function medal(rank) {
+    return { 1: "🥇", 2: "🥈", 3: "🥉", 4: "🍫" }[rank] || "💩";
+  }
+
+  function renderChartHTML(values, labels, hiIdx, showAllVals, dense, labelStep) {
+    const maxV = Math.max(...values, 1);
+    const cols = values.map((v, i) => {
+      const pct = v > 0 ? Math.max(8, Math.round((v / maxV) * 100)) : 3;
+      const hi = i === hiIdx ? "hi" : "";
+      const valTxt = (hi || showAllVals) && v > 0 ? v : "";
+      return `<div class="bar-col ${hi}">
+        <div class="bar-val">${valTxt}</div>
+        <div class="bar-body" style="height:${pct}%;--d:${i * (dense ? 18 : 35)}ms"></div>
+      </div>`;
+    }).join("");
+    const lbls = labels.map((l, i) => {
+      const show = (i % labelStep === 0 || i === labels.length - 1) ? l : "";
+      const hi = i === hiIdx ? "hi" : "";
+      return `<div class="chart-lbl ${hi}">${show}</div>`;
+    }).join("");
+    return `<div class="chart ${dense ? "dense" : ""}">${cols}</div><div class="chart-labels ${dense ? "dense" : ""}">${lbls}</div>`;
+  }
+
+  // Build slides list
+  const slides = [];
+  const chapterStarts = [];
+
+  // 0. Opening Splash Screen ("Prêt pour revenir sur une année de transit ?")
+  chapterStarts.push({ label: "Intro", idx: slides.length });
+  slides.push({
+    theme: THEMES.intro,
+    badge: `ÉDITION ${data.year}`,
+    dur: 60000,
+    interactive: true,
+    html: () => `
+      <div style="text-align:center;padding:8px 4px;">
+        <div style="font-size:84px;animation:pulseGlow 2.4s ease-in-out infinite;display:inline-block;">💩</div>
+        <div class="kicker" style="margin-top:14px;color:var(--soft);">SHITBOT WRAPPED ${data.year}</div>
+        <div class="h1" style="font-size:clamp(30px, 8.2vw, 38px);margin:10px 0 14px;line-height:1.08;">
+          Prêt à revenir sur une année <span class="accent">de transit ?</span>
+        </div>
+        <div class="card sec-border" style="padding:14px 16px;margin:14px 0 22px;text-align:center;">
+          <div style="font-size:14px;font-weight:700;color:var(--muted);line-height:1.45;">
+            365 jours sur la faïence, ${data.users.length} champions, des records douteux et quelques bouchons légendaires…
+          </div>
+          <div style="font-size:12.5px;font-weight:800;color:var(--soft);margin-top:8px;">
+            Installe-toi bien sur le trône, on lance la rétrospective. 🚽✨
+          </div>
+        </div>
+        <button type="button" class="cta-btn" id="startWithSoundBtn" style="padding:15px 18px;font-size:16px;">
+          🚀 C'est parti !
+        </button>
+        <button type="button" id="startMutedBtn" style="margin-top:12px;background:none;border:none;color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;padding:6px 12px;text-decoration:underline;">
+          ou ouvrir sans le son 🔇
+        </button>
+      </div>
+    `,
+    onMount: () => {
+      const goSound = document.getElementById("startWithSoundBtn");
+      if (goSound) goSound.addEventListener("click", (e) => {
+        e.stopPropagation();
+        SFX.enableAndStart();
+        goTo(1);
+      });
+      const goMute = document.getElementById("startMutedBtn");
+      if (goMute) goMute.addEventListener("click", (e) => {
+        e.stopPropagation();
+        SFX.mute();
+        goTo(1);
+      });
+    },
+  });
+
+  // 1. Group Totals
+  chapterStarts.push({ label: "Groupe", idx: slides.length });
+  slides.push({
+    theme: THEMES.intro,
+    badge: `SHITBOT WRAPPED ${data.year}`,
+    dur: 6500,
+    html: () => {
+      const tp = data.tp_meters >= 1000 ? `${(data.tp_meters / 1000).toFixed(2)} km` : `${data.tp_meters} m`;
+      return `
+        <div class="kicker">Cette année, le groupe a lâché</div>
+        <div class="card card-accent" style="text-align:center;margin:12px 0 14px;padding:18px 12px;">
+          <div class="hero-num"><span class="countup" data-target="${data.total}">0</span><span>💩</span></div>
+          <div style="font-size:14px;font-weight:700;margin-top:6px;">Soit ${data.daily_avg} passages / jour sur ${data.days_in_year} jours</div>
+        </div>
+        <div class="grid-2">
+          <div class="card card-accent"><span class="kpi-emoji">⏱️</span><div class="kpi-val">${data.hours_on_throne} h</div><div class="kpi-sub">(${data.days_on_throne} jours non-stop)</div><div class="kpi-lbl">Assis sur le trône</div></div>
+          <div class="card sec-border card-accent"><span class="kpi-emoji">🧻</span><div class="kpi-val">${tp}</div><div class="kpi-sub">≈ ${(data.tp_meters / 105).toFixed(1)} terrains de foot</div><div class="kpi-lbl">De PQ déroulé</div></div>
+          <div class="card sec-border card-accent"><span class="kpi-emoji">⚖️</span><div class="kpi-val">${data.weight_kg} kg</div><div class="kpi-sub">de matière noble</div><div class="kpi-lbl">Largués en Fécalie</div></div>
+          <div class="card card-accent"><span class="kpi-emoji">💧</span><div class="kpi-val">${data.water_liters.toLocaleString("fr-FR")} L</div><div class="kpi-sub">(${(data.water_liters / 1000).toFixed(1)} m³)</div><div class="kpi-lbl">D'eau de chasse</div></div>
+        </div>
+      `;
+    },
+  });
+
+  // 2. Timeline & Milestones
+  slides.push({
+    theme: THEMES.intro,
+    badge: `CHRONOLOGIE ${data.year}`,
+    dur: 8000,
+    html: () => {
+      const msEmojis = { 1: "🏁", 100: "💯", 500: "🚀", 1000: "🏆", 1500: "🌋", 2000: "👑" };
+      const msRows = data.milestones.map(m => `
+        <div class="ms-row">
+          <div class="ms-badge">${esc(m.label)}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:900;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(m.name)}</div>
+            <div style="font-size:12px;color:var(--muted);">Le ${esc(m.when)}</div>
+          </div>
+          <div style="font-size:22px;">${msEmojis[m.n] || "💩"}</div>
+        </div>
+      `).join("");
+      return `
+        <div class="kicker">La courbe de</div>
+        <div class="h1">VOTRE TRANSIT</div>
+        <div class="card" style="padding:12px 12px 10px;margin-bottom:11px;">
+          ${renderChartHTML(data.monthly_counts, data.months_short, data.best_month, true, false, 1)}
+          <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:12px;font-weight:800;">
+            <span>🔥 Mois d'Or : <span class="accent">${esc(data.best_month_name)} (${data.best_month_count})</span></span>
+            <span>🧱 Sec : <span class="sec">${esc(data.worst_month_name)} (${data.worst_month_count})</span></span>
+          </div>
+        </div>
+        <div style="font-size:12px;font-weight:900;letter-spacing:0.06em;color:var(--soft);margin-bottom:7px;">JALONS HISTORIQUES</div>
+        <div class="stack">${msRows}</div>
+      `;
+    },
+  });
+
+  // 3. GitHub-style 365-day Heatmap
+  slides.push({
+    theme: THEMES.heatmap,
+    badge: `HEATMAP 365 JOURS`,
+    dur: 8000,
+    html: () => {
+      const hm = data.heatmap;
+      const cells = [];
+      for (let pad = 0; pad < hm.first_weekday; pad++) {
+        cells.push(`<div class="hm-cell empty"></div>`);
+      }
+      hm.daily_counts.forEach(c => {
+        const lvl = c === 0 ? "" : (c <= 2 ? "l1" : (c <= 4 ? "l2" : (c <= 6 ? "l3" : "l4")));
+        cells.push(`<div class="hm-cell ${lvl}"></div>`);
+      });
+      return `
+        <div class="kicker">Calendrier de contribution</div>
+        <div class="h1">365 JOURS <span class="accent">DE FÉCALIE</span></div>
+        <div class="card card-accent" style="padding:14px 12px 11px;margin-bottom:12px;">
+          <div class="hm-grid">${cells.join("")}</div>
+          <div class="hm-months">${data.months_short.map(m => `<span>${m}</span>`).join("")}</div>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:8px;font-size:10px;color:var(--dim);font-weight:700;">
+            <span>Sec</span>
+            <span class="hm-cell" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l1" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l2" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l3" style="width:9px;height:9px;display:inline-block;"></span>
+            <span class="hm-cell l4" style="width:9px;height:9px;display:inline-block;"></span>
+            <span>Explosif</span>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card card-accent">
+            <span class="kpi-emoji">🃏</span>
+            <div class="kpi-val"><span class="countup" data-target="${hm.all_active_days}">0</span> jours</div>
+            <div class="kpi-sub">où les ${data.users.length} membres ont tous chié le même jour</div>
+            <div class="kpi-lbl">Carrés Magiques</div>
+          </div>
+          <div class="card sec-border card-accent">
+            <span class="kpi-emoji">🏜️</span>
+            <div class="kpi-val"><span class="countup" data-target="${hm.zero_days}">0</span> jours</div>
+            <div class="kpi-sub">de constipation collective absolue (0 💩 sur 24h)</div>
+            <div class="kpi-lbl">Déserts de Gobi</div>
+          </div>
+        </div>
+      `;
+    },
+  });
+
+  // 4. Football-Championship Monthly Bump Chart ("Évolution du Classement")
+  chapterStarts.push({ label: "📈 Classement", idx: slides.length });
+  slides.push({
+    theme: THEMES.race,
+    badge: `ÉVOLUTION DU CLASSEMENT`,
+    dur: 9000,
+    html: () => {
+      const nU = data.users.length;
+      const W = 344, H = 196, padL = 28, padR = 14, padT = 18, padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const laneY = (r) => nU <= 1 ? padT + plotH / 2 : padT + ((r - 1) / (nU - 1)) * plotH;
+
+      const userRanks = {};
+      data.users.forEach(u => { userRanks[u.id] = []; });
+
+      let totalCrossings = 0;
+      let prevOrder = null;
+      for (let m = 0; m < 12; m++) {
+        const sorted = [...data.users].sort((a, b) => {
+          const va = a.monthly_counts[m];
+          const vb = b.monthly_counts[m];
+          if (vb !== va) return vb - va;
+          return a.rank - b.rank;
+        });
+        const curOrder = sorted.map(u => u.id);
+        if (prevOrder) {
+          for (let i = 0; i < curOrder.length; i++) {
+            if (curOrder[i] !== prevOrder[i]) { totalCrossings++; break; }
+          }
+        }
+        prevOrder = curOrder;
+        sorted.forEach((u, idx) => { userRanks[u.id].push(idx + 1); });
+      }
+
+      const lanes = Array.from({ length: nU }, (_, i) => {
+        const r = i + 1;
+        const y = laneY(r).toFixed(1);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 4" />
+                <text x="${padL - 8}" y="${Number(y) + 4}" fill="#b6bccf" font-size="10.5" font-weight="900" text-anchor="end">#${r}</text>`;
+      }).join("");
+
+      const xLabels = data.months_short.map((lbl, mi) => {
+        const x = (padL + (mi / 11) * plotW).toFixed(1);
+        const show = mi % 2 === 0 || mi === 11 ? lbl : "";
+        return `<text x="${x}" y="${H - 5}" fill="#7f87a2" font-size="9" font-weight="800" text-anchor="middle">${show}</text>`;
+      }).join("");
+
+      const curves = [...data.users].reverse().map((u, idx) => {
+        const col = THEMES.users[(u.rank - 1) % THEMES.users.length].p;
+        const ranks = userRanks[u.id];
+        const pts = ranks.map((r, mi) => [padL + (mi / 11) * plotW, laneY(r)]);
+        let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+        for (let i = 1; i < pts.length; i++) {
+          const [x0, y0] = pts[i - 1];
+          const [x1, y1] = pts[i];
+          const cx = ((x0 + x1) / 2).toFixed(1);
+          d += ` C${cx},${y0.toFixed(1)} ${cx},${y1.toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+        }
+        const dots = pts.map(([px, py]) =>
+          `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.6" fill="#0a0917" stroke="${col}" stroke-width="2.3" />`
+        ).join("");
+        return `<path d="${d}" class="race-line" stroke="${col}" style="--d:${idx * 140}ms;filter:drop-shadow(0 0 6px ${col});" />${dots}`;
+      }).join("");
+
+      const legend = data.users.map(u => {
+        const col = THEMES.users[(u.rank - 1) % THEMES.users.length].p;
+        return `<div class="race-item">
+          <span class="race-dot" style="background:${col};box-shadow:0 0 8px ${col};"></span>
+          <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.short_name)}</span>
+          <span style="color:${col};">#${u.rank}</span>
+          <span style="font-size:10px;color:var(--muted);">(${u.month_wins}m #1)</span>
+        </div>`;
+      }).join("");
+
+      const noteTxt = totalCrossings === 0
+        ? "0 changement de place en 12 mois : zéro suspense façon Ligue 1 😂"
+        : (data.grand_slam_winner
+            ? `Zéro suspense en tête façon Ligue 1 — mais ${totalCrossings} bouleversement${totalCrossings > 1 ? "s" : ""} derrière ! 🔄`
+            : `${totalCrossings} bouleversement${totalCrossings > 1 ? "s" : ""} de classement mensuel sur l'année ! 🔄`);
+
+      const slamBanner = data.grand_slam_winner
+        ? `<div class="card" style="margin-top:10px;padding:10px 13px;border-color:#ffd43b;background:rgba(255,212,59,0.12);display:flex;align-items:center;gap:10px;">
+            <span style="font-size:26px;">🏆</span>
+            <div style="font-size:12px;font-weight:800;line-height:1.3;">
+              <span style="color:#ffd43b;">GRAND CHELEM !</span> ${esc(data.grand_slam_winner)} a fini #1 sur absolument tous les mois de l'année.
+            </div>
+           </div>`
+        : "";
+
+      return `
+        <div class="kicker">Classement mensuel</div>
+        <div class="h1" style="margin-bottom:10px;">LA COURSE <span class="accent">AU TITRE</span></div>
+        <div class="card card-accent" style="padding:12px 10px 11px;">
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">${lanes}${xLabels}${curves}</svg>
+          <div style="font-size:11.5px;font-weight:700;color:var(--soft);text-align:center;margin-top:4px;">${noteTxt}</div>
+          <div class="race-legend">${legend}</div>
+        </div>
+        ${slamBanner}
+      `;
+    },
+  });
+
+  // Helper for spacious holiday rows
+  function renderHolidayRows(items) {
+    return items.map(h => {
+      const who = h.is_future
+        ? "⏳ À venir..."
+        : (h.participants.length
+            ? h.participants.map(([n, c]) => `${esc(n)}${c > 1 ? ` ×${c}` : ""}`).join(", ")
+            : "Aucun courageux");
+      const score = h.is_future ? "—" : `${h.total} 💩`;
+      return `<div class="hol-row" style="padding:10px 13px;gap:12px;">
+        <div style="font-size:24px;flex-shrink:0;">${h.emoji}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:14px;font-weight:900;">${esc(h.label)} <span style="color:var(--dim);font-weight:700;font-size:12px;">(${esc(h.date)})</span></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${who}</div>
+        </div>
+        <div style="font-size:14.5px;font-weight:900;color:var(--p);flex-shrink:0;">${score}</div>
+      </div>`;
+    }).join("");
+  }
+
+  // 5A. Sacred Dates (Holidays & Armistices — 6 spacious rows)
+  slides.push({
+    theme: THEMES.holidays,
+    badge: `DATES SACRÉES & FÊTES`,
+    dur: 9000,
+    html: () => {
+      const festive = data.holidays.filter(h => h.category === "festive");
+      return `
+        <div class="kicker">Jour férié, pas pour le WC</div>
+        <div class="h1" style="margin-bottom:14px;">DATES <span class="accent">SACRÉES</span></div>
+        <div class="stack" style="gap:9px;">${renderHolidayRows(festive)}</div>
+      `;
+    },
+  });
+
+  // 5B. International Poop/Toilet Days + Insomniac Club
+  slides.push({
+    theme: THEMES.holidays,
+    badge: `JOURNÉES DU TRÔNE & NUIT`,
+    dur: 9000,
+    html: () => {
+      const worldDays = data.holidays.filter(h => h.category === "world_day");
+      const ins = data.insomniac;
+      const nightBlock = ins.cursed
+        ? `<div class="card sec-border card-accent" style="margin-top:14px;padding:15px 16px;">
+            <div class="rec-head">🌙 Club des Insomniaques (01h–05h)</div>
+            <div style="font-size:20px;font-weight:900;margin-top:6px;">${ins.count} raids nocturnes en ${data.year}</div>
+            <div style="font-size:13px;color:var(--soft);font-weight:700;margin-top:6px;line-height:1.35;">
+              Le plus improbable : <b>${esc(ins.cursed.name)}</b> à <b>${esc(ins.cursed.time)}</b> (${esc(ins.cursed.when)})
+            </div>
+            ${ins.king_name ? `<div style="font-size:12px;color:var(--muted);margin-top:5px;">👑 Roi de la nuit : <b>${esc(ins.king_name)}</b> (${ins.king_count} passages)</div>` : ""}
+           </div>`
+        : "";
+
+      return `
+        <div class="kicker">Les 3 fêtes officielles</div>
+        <div class="h1" style="margin-bottom:12px;">JOURNÉES <span class="accent">DU TRÔNE</span></div>
+        <div class="stack" style="gap:9px;">${renderHolidayRows(worldDays)}</div>
+        ${nightBlock}
+      `;
+    },
+  });
+
+  // 6. Interactive Mini-Quiz (right BEFORE Extreme Records & Sync!)
+  if (data.records.gap && data.sync.pair && data.users.length >= 2) {
+    chapterStarts.push({ label: "🎯 Quiz", idx: slides.length });
+    slides.push({
+      theme: THEMES.quiz,
+      badge: `MINI-QUIZ INTERACTIF`,
+      dur: 60000,
+      interactive: true,
+      fullHeight: true,
+      html: () => {
+        const gapWinner = data.records.gap.name;
+        const nameOpts = [...data.users].map(u => u.name).sort((a, b) => a.localeCompare(b, "fr"));
+
+        const trueSync = data.sync.pair.count;
+        const rawNums = [
+          Math.max(1, Math.round(trueSync * 0.35)),
+          Math.max(2, Math.round(trueSync * 0.65)),
+          trueSync,
+          Math.max(4, Math.round(trueSync * 1.45)),
+        ];
+        const numSet = Array.from(new Set(rawNums)).sort((a, b) => a - b);
+        while (numSet.length < 4) numSet.push(numSet[numSet.length - 1] + 5);
+
+        const soloRec = data.records.solo_day;
+        let q3Card = "";
+        if (soloRec && soloRec.count > 0) {
+          const trueSolo = soloRec.count;
+          const rawSolo = trueSolo >= 5
+            ? [trueSolo - 2, trueSolo, trueSolo + 2, trueSolo + 4]
+            : [Math.max(1, trueSolo - 1), trueSolo, trueSolo + 1, trueSolo + 3];
+          const soloSet = Array.from(new Set(rawSolo.filter(n => n >= 1))).sort((a, b) => a - b);
+          while (soloSet.length < 4) soloSet.push(soloSet[soloSet.length - 1] + 1);
+          q3Card = `
+            <div class="quiz-card" id="quiz3">
+              <div class="quiz-q"><span class="quiz-num">Q3</span><span>Record de passages en 24h par une seule personne ?</span></div>
+              <div class="quiz-grid cols-4">
+                ${soloSet.slice(0, 4).map(n => `<button type="button" class="quiz-opt" data-q="3" data-val="${n}" data-ans="${trueSolo}">${n}</button>`).join("")}
+              </div>
+              <div class="quiz-fb" id="qfb3"></div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="quiz-head">
+            <div class="kicker" style="font-size:13px;">Avant les révélations…</div>
+            <div class="h1" style="margin:2px 0 0;font-size:clamp(24px,6.8vw,32px);">TESTE TON <span class="accent">FLAIR</span></div>
+          </div>
+          <div class="quiz-box">
+            <div class="quiz-card" id="quiz1">
+              <div class="quiz-q"><span class="quiz-num">Q1</span><span>Qui détient le Bouchon d'Or (plus long silence) ?</span></div>
+              <div class="quiz-grid">
+                ${nameOpts.map(n => `<button type="button" class="quiz-opt" data-q="1" data-val="${esc(n)}" data-ans="${esc(gapWinner)}">${esc(n.split(" ")[0])}</button>`).join("")}
+              </div>
+              <div class="quiz-fb" id="qfb1"></div>
+            </div>
+
+            <div class="quiz-card" id="quiz2">
+              <div class="quiz-q"><span class="quiz-num">Q2</span><span>Synchros à ≤ 5 min entre ${esc(data.sync.pair.a.split(" ")[0])} &amp; ${esc(data.sync.pair.b.split(" ")[0])} ?</span></div>
+              <div class="quiz-grid cols-4">
+                ${numSet.slice(0, 4).map(n => `<button type="button" class="quiz-opt" data-q="2" data-val="${n}" data-ans="${trueSync}">${n}</button>`).join("")}
+              </div>
+              <div class="quiz-fb" id="qfb2"></div>
+            </div>
+
+            ${q3Card}
+          </div>
+          <button type="button" class="cta-btn" id="quizNextBtn">Découvrir les vrais records →</button>
+        `;
+      },
+      onMount: () => {
+        const hasQ3 = Boolean(data.records.solo_day && data.records.solo_day.count > 0);
+        const totalQ = hasQ3 ? 3 : 2;
+        const answered = { 1: false, 2: false, 3: !hasQ3 };
+        let score = 0;
+        document.querySelectorAll(".quiz-opt").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const q = btn.dataset.q;
+            if (answered[q]) return;
+            answered[q] = true;
+            const val = btn.dataset.val;
+            const ans = btn.dataset.ans;
+            const ok = val === ans;
+            if (ok) { score++; SFX.quizOk(); } else { SFX.quizBad(); }
+            document.querySelectorAll(`.quiz-opt[data-q="${q}"]`).forEach(b => {
+              if (b.dataset.val === ans) b.classList.add("correct");
+              else if (b === btn) b.classList.add("wrong");
+              else b.classList.add("dimmed");
+            });
+            const fb = document.getElementById(`qfb${q}`);
+            if (q === "1") {
+              fb.textContent = ok
+                ? `✅ Bien vu ! ${data.records.gap.duration} sans rien lâcher !`
+                : `❌ Raté ! C'est ${data.records.gap.name} (${data.records.gap.duration}) !`;
+            } else if (q === "2") {
+              const syncCnt = data.sync.pair.count;
+              fb.textContent = ok
+                ? `✅ Dans le mille ! ${syncCnt} synchros de télépathie !`
+                : `❌ Faux ! Ils ont tiré ensemble ${syncCnt} fois !`;
+            } else if (q === "3") {
+              const s = data.records.solo_day;
+              fb.textContent = ok
+                ? `✅ Monstrueux ! ${s.count} passages en 24h par ${s.name} !`
+                : `❌ Raté ! ${s.count} passages en 1 jour par ${s.name} !`;
+            }
+            fb.classList.add("show");
+            if (answered[1] && answered[2] && answered[3]) {
+              const nb = document.getElementById("quizNextBtn");
+              nb.textContent = `Score ${score}/${totalQ}${score === totalQ ? " 🏆" : ""} — Voir les records →`;
+            }
+          });
+        });
+        document.getElementById("quizNextBtn").addEventListener("click", (e) => {
+          e.stopPropagation();
+          goTo(cur + 1);
+        });
+      },
+    });
+  }
+
+  // 7. Extreme Records
+  chapterStarts.push({ label: "Records", idx: slides.length });
+  slides.push({
+    theme: THEMES.records,
+    badge: "HALL OF FAME & SHAME",
+    dur: 8500,
+    html: () => {
+      const r = data.records;
+      const cards = [];
+      if (r.streak) cards.push(`<div class="card card-accent rec-card"><div class="rec-head">🔥 Mécanique Suisse (Streak)</div><div class="rec-big">${r.streak.days} JOURS D'AFFILÉE</div><div class="rec-who">${esc(r.streak.name)}</div><div class="rec-sub">${esc(r.streak.detail)}</div></div>`);
+      if (r.solo_day) cards.push(`<div class="card sec-border card-accent rec-card"><div class="rec-head">💥 Crise Aiguë (Record 24h)</div><div class="rec-big">${r.solo_day.count} PASSAGES EN 1 JOUR</div><div class="rec-who">${esc(r.solo_day.name)}</div><div class="rec-sub">${esc(r.solo_day.detail)}</div></div>`);
+      if (r.double_tap) cards.push(`<div class="card card-accent rec-card"><div class="rec-head">⚡ Double-Tap Éclair</div><div class="rec-big">${esc(r.double_tap.duration.toUpperCase())}</div><div class="rec-who">${esc(r.double_tap.name)}</div><div class="rec-sub">${esc(r.double_tap.detail)}</div></div>`);
+      if (r.gap) cards.push(`<div class="card sec-border card-accent rec-card"><div class="rec-head">🧱 Le Bouchon d'Or</div><div class="rec-big">${esc(r.gap.duration.toUpperCase())}</div><div class="rec-who">${esc(r.gap.name)}</div><div class="rec-sub">${esc(r.gap.detail)}</div></div>`);
+      return `<div class="kicker">Les records</div><div class="h1">DE L'EXTRÊME</div><div class="stack">${cards.join("")}</div>`;
+    },
+  });
+
+  // 4. Sync Soulmates
+  slides.push({
+    theme: THEMES.records,
+    badge: "SYNCHRONISATION",
+    dur: 8000,
+    html: () => {
+      const s = data.sync;
+      const hLabels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}h`);
+      return `
+        <div class="kicker">Âmes sœurs</div>
+        <div class="h1" style="color:var(--s);">DE TRÔNE</div>
+        <div class="stack">
+          ${s.pair ? `<div class="card card-accent"><div class="rec-head">🤝 Duo le plus synchronisé</div><div style="font-size:20px;font-weight:900;margin-top:6px;">${esc(s.pair.a)} &amp; ${esc(s.pair.b)}</div><div style="font-size:24px;font-weight:900;color:var(--p);margin-top:2px;">${s.pair.count} FOIS EN MÊME TEMPS</div><div class="rec-sub">À moins de 5 min d'écart (${s.total} synchros collectives)</div></div>` : ""}
+          ${s.photo_finish ? `<div class="card sec-border card-accent"><div class="rec-head">⏱️ Photo-Finish de l'année</div><div style="font-size:28px;font-weight:900;margin-top:4px;">${esc(s.photo_finish.duration.toUpperCase())} D'ÉCART !</div><div style="font-size:16px;font-weight:800;color:var(--s);">${esc(s.photo_finish.a)} vs ${esc(s.photo_finish.b)}</div><div class="rec-sub">Le ${esc(s.photo_finish.when)} — télépathie intestinale</div></div>` : ""}
+          <div class="card sec-border" style="padding:12px;">
+            <div style="font-size:11px;font-weight:900;color:var(--soft);letter-spacing:0.05em;margin-bottom:4px;">HEURE DE POINTE COLLECTIVE : ${String(data.peak_hour).padStart(2, "0")}H00</div>
+            ${renderChartHTML(data.hourly_counts, hLabels, data.peak_hour, false, true, 3)}
+          </div>
+        </div>
+      `;
+    },
+  });
+
+  // 5..N. Personal chapters in reverse rank countdown (#4 -> #1) with suspense reveal slides!
+  const reversedUsers = [...data.users].reverse();
+  reversedUsers.forEach((u) => {
+    const utheme = THEMES.users[(u.rank - 1) % THEMES.users.length];
+    const isMe = viewerTgId && viewerTgId === String(u.id);
+    const meTag = isMe ? " • C'EST TOI !" : "";
+
+    // Suspense Interlude Slide (no name spoiler!)
+    const ordLabel = u.rank === 1 ? "1ÈRE PLACE" : `${u.rank}ÈME PLACE`;
+    const bigEmoji = u.rank === 1 ? "👑" : medal(u.rank);
+    let teaserQuote = "";
+    let teaserSub = "";
+    if (u.rank === 1) {
+      teaserQuote = `Chut… silence religieux dans les sanitaires. ${Math.round(u.share_pct)}% des étrons du groupe à lui tout seul. Le plombier tremble, le Roca pleure.`;
+      teaserSub = `Roulement de tambour pour LE PLUS GROS CHIEUR DE ${data.year}…`;
+    } else if (u.rank === 2) {
+      teaserQuote = `Ça sent la faïence brûlante et la sueur froide. Il a soufflé dans la nuque du patron toute l'année et frôlé la couronne…`;
+      teaserSub = `Voici notre vice-champion du trône…`;
+    } else if (u.rank === 3) {
+      teaserQuote = `On attaque le podium. Pas le plus bruyant, mais redoutable quand il décide de venir atomiser la porcelaine sans prévenir…`;
+      teaserSub = `Qui monte sur la 3ème marche ?`;
+    } else {
+      teaserQuote = `Place à la médaille en chocolat ! Celui qui a économisé le plus d'eau potable en ${data.year} et donné des sueurs froides aux alertes constipation…`;
+      teaserSub = `Qui ferme la marche cette année ?`;
+    }
+
+    const suspenseIdx = slides.length;
+    chapterStarts.push({
+      label: `${medal(u.rank)} #${u.rank}`,
+      revealLabel: `${medal(u.rank)} ${u.short_name}`,
+      revealAt: suspenseIdx + 1,
+      idx: suspenseIdx,
+    });
+
+    slides.push({
+      theme: utheme,
+      badge: `SUSPENSE • #${u.rank}`,
+      dur: u.rank === 1 ? 4800 : 4200,
+      drumroll: true,
+      html: () => `
+        <div style="text-align:center;padding:12px 4px;">
+          <div style="font-size:84px;animation:pulseGlow 1.6s ease-in-out infinite;display:inline-block;">${bigEmoji}</div>
+          <div class="kicker" style="margin-top:16px;color:var(--soft);">COMPTE À REBOURS ${data.year}</div>
+          <div class="h1" style="font-size:clamp(34px, 9.5vw, 44px);margin:8px 0 18px;color:var(--p);">${ordLabel}</div>
+          <div class="card card-accent" style="padding:18px 16px;text-align:center;">
+            <div style="font-size:15px;font-weight:700;line-height:1.48;color:#fff;">« ${esc(teaserQuote)} »</div>
+            <div style="font-size:12.5px;font-weight:900;color:var(--soft);margin-top:12px;letter-spacing:0.03em;">${esc(teaserSub)}</div>
+          </div>
+        </div>
+      `,
+    });
+
+    // User Slide 1: Volume & 12 months
+    slides.push({
+      theme: utheme,
+      badge: `WRAPPED #${u.rank}${meTag}`,
+      dur: 7500,
+      html: () => `
+        <div class="h1" style="margin-bottom:10px;">${esc(u.name.toUpperCase())}</div>
+        <div class="card card-accent" style="margin-bottom:11px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:900;color:var(--muted);letter-spacing:0.06em;">TOTAL ${data.year}</span>
+            <span class="pill" style="font-size:13px;padding:3px 10px;">${medal(u.rank)} #${u.rank}</span>
+          </div>
+          <div class="hero-num" style="justify-content:flex-start;margin:6px 0;"><span class="countup" data-target="${u.total}">0</span><span>💩</span></div>
+          <div style="font-size:13px;font-weight:800;">${u.share_pct}% de la production du groupe</div>
+          <div class="split-bar" style="background:rgba(255,255,255,0.14);height:9px;"><div class="split-fill" style="width:${Math.min(100, u.share_pct)}%;"></div></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:11px;">
+          <div class="card sec-border" style="padding:12px;"><div class="kpi-lbl" style="margin-top:0;">Rythme</div><div class="kpi-val" style="margin-top:4px;">${u.weekly_avg}/sem</div><div class="kpi-sub">${u.daily_avg} / jour</div></div>
+          <div class="card" style="padding:12px;"><div class="kpi-lbl" style="margin-top:0;">Mois Record</div><div class="kpi-val" style="margin-top:4px;font-size:20px;">${esc(u.best_month_name)}</div><div class="kpi-sub">${u.best_month_count} passages</div></div>
+        </div>
+        <div class="card" style="padding:11px 12px 9px;">
+          <div style="font-size:11px;font-weight:900;color:var(--soft);letter-spacing:0.05em;">SAISON MOIS PAR MOIS</div>
+          ${renderChartHTML(u.monthly_counts, data.months_short, u.best_month, true, false, 1)}
+        </div>
+      `,
+    });
+
+    // User Slide 2: Clock & Work split
+    slides.push({
+      theme: utheme,
+      badge: `HORLOGE • ${u.short_name.toUpperCase()}`,
+      dur: 7500,
+      html: () => {
+        const hLabels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}h`);
+        const homePct = 100 - u.work_pct;
+        const verdict = u.work_pct >= 45
+          ? "Payé pour rayer la faïence : masterclass salariale."
+          : "Chieur casanier : rien ne vaut le confort de son propre trône.";
+        return `
+          <div class="kicker">Quand tu frappes</div>
+          <div class="h1" style="color:var(--p);">PIC À ${String(u.peak_hour).padStart(2, "0")}H00</div>
+          <div class="card" style="padding:11px 11px 9px;margin-bottom:10px;">
+            ${renderChartHTML(u.hourly_counts, hLabels, u.peak_hour, false, true, 3)}
+          </div>
+          <div class="card sec-border" style="padding:11px 12px 9px;margin-bottom:10px;">
+            <div style="font-size:11px;font-weight:900;color:var(--soft);letter-spacing:0.05em;">JOUR FÉTICHE : ${esc(u.fav_wday_name.toUpperCase())}</div>
+            ${renderChartHTML(u.weekday_counts, data.weekdays_short, u.fav_wday, true, false, 1)}
+          </div>
+          <div class="card card-accent" style="padding:12px 14px;">
+            <div class="rec-head">💼 Rentabilisation du temps de bureau</div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;">
+              <div><span style="font-size:26px;font-weight:900;color:var(--p);">${u.work_pct}%</span> <span style="font-size:11px;color:var(--muted);">Bureau</span></div>
+              <div><span style="font-size:11px;color:var(--muted);">Maison/WE</span> <span style="font-size:26px;font-weight:900;color:var(--s);">${homePct}%</span></div>
+            </div>
+            <div class="split-bar"><div class="split-fill" style="width:${u.work_pct}%;"></div></div>
+            <div style="font-size:12px;font-weight:700;">${verdict}</div>
+          </div>
+        `;
+      },
+    });
+
+    // User Slide 3: Aura, Population Percentiles & Personal Records
+    slides.push({
+      theme: utheme,
+      badge: `AURA • ${u.short_name.toUpperCase()}`,
+      dur: 9000,
+      html: () => {
+        const fmtPct = (v) => v < 1 ? "< 1%" : `${Math.round(v)}%`;
+        return `
+        <div class="kicker">Ton archétype ${data.year}</div>
+        <div class="card aura-box" style="margin:6px 0 9px;padding:14px 14px;">
+          <div class="aura-emoji" style="font-size:54px;">${u.aura.emoji}</div>
+          <div class="aura-title" style="margin-top:6px;">${esc(u.aura.title)}</div>
+          <div class="aura-tag" style="margin-top:5px;">${esc(u.aura.tagline)}</div>
+          <div class="aura-quote" style="margin-top:5px;">« ${esc(u.aura.punchline)} »</div>
+        </div>
+        <div class="card sec-border" style="padding:9px 12px;margin-bottom:9px;">
+          <div style="font-size:10px;font-weight:900;letter-spacing:0.06em;color:var(--soft);text-align:center;margin-bottom:6px;">TU AS CHIÉ PLUS QUE…</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center;">
+            <div style="background:rgba(255,255,255,0.06);border-radius:10px;padding:6px 4px;">
+              <div style="font-size:17px;font-weight:900;color:var(--p);">${fmtPct(u.pct_vs_france)}</div>
+              <div style="font-size:10px;color:var(--muted);font-weight:700;">🇫🇷 Français</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.06);border-radius:10px;padding:6px 4px;">
+              <div style="font-size:17px;font-weight:900;color:var(--p);">${fmtPct(u.pct_vs_world)}</div>
+              <div style="font-size:10px;color:var(--muted);font-weight:700;">🌍 Monde</div>
+            </div>
+            <div style="background:rgba(255,255,255,0.06);border-radius:10px;padding:6px 4px;">
+              <div style="font-size:17px;font-weight:900;color:var(--s);">${fmtPct(u.pct_vs_india)}</div>
+              <div style="font-size:10px;color:var(--muted);font-weight:700;">🇮🇳 Indiens</div>
+            </div>
+          </div>
+        </div>
+        <div class="grid-2" style="gap:9px;">
+          <div class="card card-accent" style="padding:10px 11px;"><div class="rec-head">🔥 Streak</div><div class="kpi-val" style="margin-top:4px;font-size:21px;">${u.streak_days} jours</div><div class="kpi-sub">fin le ${esc(u.streak_end)}</div></div>
+          <div class="card sec-border card-accent" style="padding:10px 11px;"><div class="rec-head">💥 Record 24h</div><div class="kpi-val" style="margin-top:4px;font-size:21px;">${u.max_day} 💩</div><div class="kpi-sub">le ${esc(u.max_day_date)}</div></div>
+          <div class="card sec-border card-accent" style="padding:10px 11px;"><div class="rec-head">🧱 Bouchon</div><div class="kpi-val" style="margin-top:4px;font-size:21px;">${esc(u.gap_str)}</div><div class="kpi-sub">jusqu'au ${esc(u.gap_end)}</div></div>
+          <div class="card card-accent" style="padding:10px 11px;"><div class="rec-head">🤝 Binôme</div><div class="kpi-val" style="margin-top:4px;font-size:18px;">${esc(u.sync_partner)}</div><div class="kpi-sub">${u.sync_count} fois ≤ 5 min</div></div>
+        </div>
+      `;
+      },
+    });
+  });
+
+  // Grand Podium + Confetti
+  chapterStarts.push({ label: "👑 Podium", idx: slides.length });
+  slides.push({
+    theme: THEMES.podium,
+    badge: `PODIUM OFFICIEL ${data.year}`,
+    dur: 9500,
+    confetti: true,
+    html: () => {
+      const champ = data.users[0];
+      const u1 = data.users[0], u2 = data.users[1], u3 = data.users[2];
+      const rest = data.users.slice(3).map(u => `
+        <div class="ms-row" style="border-color:rgba(255,107,0,0.45);">
+          <div style="font-size:26px;">${medal(u.rank)}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:900;font-size:15px;">#${u.rank} ${esc(u.name)}</div>
+            <div style="font-size:11px;color:var(--muted);">${esc(u.aura.title)} • ${u.weekly_avg}/sem</div>
+          </div>
+          <div style="font-size:18px;font-weight:900;color:var(--s);">${u.total} 💩</div>
+        </div>
+      `).join("");
+      return `
+        <div class="kicker">Classement final</div>
+        <div class="h1" style="margin-bottom:10px;">LE GRAND PODIUM</div>
+        <div class="card" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-color:#ffd43b;">
+          <div style="font-size:48px;animation:pulseGlow 2s infinite;">👑</div>
+          <div>
+            <div style="font-size:11px;font-weight:900;color:var(--p);letter-spacing:0.06em;">CHAMPION ABSOLU ${data.year}</div>
+            <div style="font-size:26px;font-weight:900;line-height:1.1;">${esc(champ.name.toUpperCase())}</div>
+            <div style="font-size:12.5px;color:var(--soft);font-weight:700;margin-top:2px;">${champ.total} 💩 (${champ.share_pct}% • ${champ.weekly_avg}/sem)</div>
+          </div>
+        </div>
+        <div class="podium-wrap">
+          ${u2 ? `<div class="pod-col pod-2"><div class="pod-name">${esc(u2.short_name)}</div><div class="pod-cnt" style="color:#c0c8da;">${u2.total} 💩</div><div class="pod-pillar"><div style="font-size:26px;">🥈</div><div style="font-size:22px;font-weight:900;color:#c0c8da;">#2</div><div style="font-size:11px;color:var(--muted);">${u2.weekly_avg}/sem</div></div></div>` : ""}
+          ${u1 ? `<div class="pod-col pod-1"><div class="pod-name">${esc(u1.short_name)}</div><div class="pod-cnt" style="color:#ffd43b;">${u1.total} 💩</div><div class="pod-pillar"><div style="font-size:30px;">🥇</div><div style="font-size:26px;font-weight:900;color:#ffd43b;">#1</div><div style="font-size:11.5px;color:var(--soft);font-weight:800;">${u1.weekly_avg}/sem</div></div></div>` : ""}
+          ${u3 ? `<div class="pod-col pod-3"><div class="pod-name">${esc(u3.short_name)}</div><div class="pod-cnt" style="color:#cd7f32;">${u3.total} 💩</div><div class="pod-pillar"><div style="font-size:24px;">🥉</div><div style="font-size:20px;font-weight:900;color:#cd7f32;">#3</div><div style="font-size:11px;color:var(--muted);">${u3.weekly_avg}/sem</div></div></div>` : ""}
+        </div>
+        <div class="stack">${rest}</div>
+        ${data.users.length >= 2 ? `<button type="button" class="cta-btn" id="openDuelBtn" style="margin-top:10px;padding:11px 12px;">⚔️ Mode Duel — Comparer 2 membres</button>` : ""}
+      `;
+    },
+    onMount: () => {
+      const btn = document.getElementById("openDuelBtn");
+      if (btn) btn.addEventListener("click", (e) => { e.stopPropagation(); openDuelModal(); });
+    },
+  });
+
+  // Very Last Closing Slide: Personal Year-in-Review Postcard & Inspiring 2026 -> 2027 Message
+  // Auto-detects viewer in Mini-App, or lets each participant pick their own name!
+  let closingUserIdx = 0;
+  if (viewerTgId) {
+    const found = data.users.findIndex(u => String(u.id) === viewerTgId);
+    if (found >= 0) closingUserIdx = found;
+  }
+  chapterStarts.push({ label: `✨ ${data.year + 1}`, idx: slides.length });
+  slides.push({
+    theme: THEMES.users[closingUserIdx % THEMES.users.length],
+    badge: `CAP SUR ${data.year + 1}`,
+    dur: 60000,
+    interactive: true,
+    html: () => {
+      const picker = data.users.map((u, idx) =>
+        `<button type="button" class="jump-pill ${idx === closingUserIdx ? "active" : ""}" data-cuidx="${idx}" style="flex:1;text-align:center;padding:6px 4px;">${medal(u.rank)} ${esc(u.short_name)}</button>`
+      ).join("");
+      return `
+        <div class="kicker">Ta carte bilan ${data.year}</div>
+        <div class="h1" style="margin-bottom:8px;">CAP SUR <span class="accent">${data.year + 1}</span></div>
+        <div style="display:flex;gap:5px;margin-bottom:10px;" id="closingPicker">${picker}</div>
+        <div id="closingCardHost"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          ${data.users.length >= 2 ? `<button type="button" class="cta-btn" id="closingDuelBtn" style="flex:1.2;padding:11px 12px;">⚔️ Mode Duel</button>` : ""}
+          <button type="button" class="ctrl-btn" id="replayBtn" style="flex:1;padding:11px 12px;border-radius:16px;font-size:13.5px;font-weight:900;">🔄 Revoir</button>
+        </div>
+      `;
+    },
+    onMount: () => {
+      const nextY = data.year + 1;
+      const fmtPct = (v) => v < 1 ? "< 1%" : `${Math.round(v)}%`;
+
+      function renderClosingFor(idx) {
+        closingUserIdx = idx;
+        const u = data.users[idx];
+        const utheme = THEMES.users[(u.rank - 1) % THEMES.users.length];
+        applyTheme(utheme);
+
+        let inspire = "";
+        if (u.rank === 1) {
+          inspire = `Certains courent après la gloire. Toi, tu l'as trouvée cul nu sur de la céramique, téléphone en main, à rayer du Roca en série. ${data.year} t'appartient — continue d'enculer des chiottes avec panache en ${nextY}. 👑🚽`;
+        } else if (u.rank === 2) {
+          inspire = `Toujours présent, jamais rassasié, et à deux doigts de rafler la couronne. ${data.year} n'était que les préliminaires : en ${nextY}, arrête de faire semblant, défonce le Roca matin midi et soir et viens lui arracher son trône. 🥈🔥`;
+        } else if (u.rank === 3) {
+          inspire = `Pas besoin d'en faire des tonnes pour marquer les esprits. En ${data.year}, tu as chié à ton rythme, pépère, loin de l'hystérie du haut de tableau. En ${nextY}, garde ce flegme olympique… et continue d'atomiser tes chiottes dans le calme. 🥉✨`;
+        } else {
+          inspire = `En ${data.year}, tu as prouvé à la science qu'un être humain pouvait tenir toute une année en mode veille intestinale. En ${nextY}, on arrête de tout garder pour soi : libère le kraken et fais enfin chauffer la turbine à merde. 🍫🚀`;
+        }
+
+        const host = document.getElementById("closingCardHost");
+        if (!host) return;
+        host.innerHTML = `
+          <div class="card card-accent" style="padding:13px 14px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:11px;margin-bottom:10px;">
+              <div style="font-size:40px;">${u.aura.emoji}</div>
+              <div style="min-width:0;">
+                <div style="font-size:10.5px;font-weight:900;color:var(--p);letter-spacing:0.06em;">${medal(u.rank)} RANG #${u.rank} • ${esc(u.name.toUpperCase())}</div>
+                <div style="font-size:16.5px;font-weight:900;line-height:1.15;">${esc(u.aura.title)}</div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:12px;font-weight:800;">
+              <div style="background:rgba(255,255,255,0.06);border-radius:11px;padding:7px 9px;"><span style="color:var(--muted);font-size:10px;display:block;">TOTAL ${data.year}</span>${u.total} 💩 (${u.weekly_avg}/sem)</div>
+              <div style="background:rgba(255,255,255,0.06);border-radius:11px;padding:7px 9px;"><span style="color:var(--muted);font-size:10px;display:block;">STREAK / PIC</span>${u.streak_days}j • ${String(u.peak_hour).padStart(2, "0")}h00</div>
+              <div style="background:rgba(255,255,255,0.06);border-radius:11px;padding:7px 9px;"><span style="color:var(--muted);font-size:10px;display:block;">MOIS RECORD</span>${esc(u.best_month_name)} (${u.best_month_count})</div>
+              <div style="background:rgba(255,255,255,0.06);border-radius:11px;padding:7px 9px;"><span style="color:var(--muted);font-size:10px;display:block;">MONDE</span>🇫🇷 ${fmtPct(u.pct_vs_france)} • 🇮🇳 ${fmtPct(u.pct_vs_india)}</div>
+            </div>
+          </div>
+          <div class="card sec-border" style="padding:14px 15px;background:color-mix(in srgb, var(--p) 10%, rgba(255,255,255,0.05));">
+            <div style="font-size:10.5px;font-weight:900;letter-spacing:0.07em;color:var(--soft);margin-bottom:6px;">✨ LE MOT DE LA FIN POUR ${esc(u.short_name.toUpperCase())}</div>
+            <div style="font-size:13.5px;font-weight:700;line-height:1.45;color:#fff;">${esc(inspire)}</div>
+          </div>
+        `;
+        document.querySelectorAll("#closingPicker button").forEach((b) => {
+          b.classList.toggle("active", Number(b.dataset.cuidx) === idx);
+        });
+      }
+
+      document.querySelectorAll("#closingPicker button").forEach((b) => {
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          renderClosingFor(Number(b.dataset.cuidx));
+        });
+      });
+      const duelBtn = document.getElementById("closingDuelBtn");
+      if (duelBtn) duelBtn.addEventListener("click", (e) => { e.stopPropagation(); openDuelModal(); });
+      const replay = document.getElementById("replayBtn");
+      if (replay) replay.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (paused) togglePause();
+        goTo(0);
+      });
+      renderClosingFor(closingUserIdx);
+    },
+  });
+
+  // 1v1 Head-to-Head Duel Modal
+  const duelModal = document.getElementById("duelModal");
+  let duelIdxA = 0;
+  let duelIdxB = Math.min(1, data.users.length - 1);
+
+  function renderDuelModal() {
+    const a = data.users[duelIdxA];
+    const b = data.users[duelIdxB];
+    const syncTogether = (data.sync.matrix[a.id] && data.sync.matrix[a.id][b.id]) || 0;
+
+    function row(label, valA, valB, cmpA, cmpB, higherWins = true) {
+      let winA = "", winB = "";
+      if (cmpA !== cmpB) {
+        const aWins = higherWins ? cmpA > cmpB : cmpA < cmpB;
+        if (aWins) winA = "win"; else winB = "win";
+      }
+      return `<div class="duel-row">
+        <div class="duel-v left ${winA}">${esc(valA)}</div>
+        <div class="duel-lbl">${esc(label)}</div>
+        <div class="duel-v right ${winB}">${esc(valB)}</div>
+      </div>`;
+    }
+
+    const opts = (selIdx) => data.users.map((u, i) =>
+      `<option value="${i}" ${i === selIdx ? "selected" : ""}>${medal(u.rank)} ${esc(u.short_name)}</option>`
+    ).join("");
+
+    duelModal.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div class="pill">⚔️ FACE-À-FACE ${data.year}</div>
+        <button type="button" class="ctrl-btn" id="closeDuelBtn">✕ Fermer</button>
+      </div>
+      <div class="duel-pickers">
+        <select class="duel-sel" id="duelSelA">${opts(duelIdxA)}</select>
+        <div style="font-weight:900;font-size:18px;color:var(--p);">VS</div>
+        <select class="duel-sel" id="duelSelB">${opts(duelIdxB)}</select>
+      </div>
+      <div class="stack" style="flex:1;justify-content:center;gap:8px;">
+        ${row("Total " + data.year, `${a.total} 💩`, `${b.total} 💩`, a.total, b.total, true)}
+        ${row("Rythme", `${a.weekly_avg}/sem`, `${b.weekly_avg}/sem`, a.weekly_avg, b.weekly_avg, true)}
+        ${row("Mois gagnés", `${a.month_wins} mois`, `${b.month_wins} mois`, a.month_wins, b.month_wins, true)}
+        ${row("Longest Streak", `${a.streak_days}j`, `${b.streak_days}j`, a.streak_days, b.streak_days, true)}
+        ${row("Record 24h", `${a.max_day} 💩`, `${b.max_day} 💩`, a.max_day, b.max_day, true)}
+        ${row("Temps bureau", `${a.work_pct}%`, `${b.work_pct}%`, a.work_pct, b.work_pct, true)}
+        ${row("Plus long bouchon", a.gap_str, b.gap_str, a.gap_sec, b.gap_sec, false)}
+        ${row("Heure fétiche", `${String(a.peak_hour).padStart(2, "0")}h`, `${String(b.peak_hour).padStart(2, "0")}h`, 0, 0, true)}
+      </div>
+      <div class="card card-accent" style="margin-top:10px;text-align:center;padding:12px;">
+        <div style="font-size:11px;font-weight:900;color:var(--p);letter-spacing:0.06em;">🤝 SYNCHROS ENSEMBLE (≤ 5 MIN)</div>
+        <div style="font-size:22px;font-weight:900;margin-top:4px;">${a.id === b.id ? "Même personne !" : `${syncTogether} fois en ${data.year}`}</div>
+      </div>
+    `;
+
+    document.getElementById("closeDuelBtn").addEventListener("click", () => duelModal.classList.remove("open"));
+    document.getElementById("duelSelA").addEventListener("change", (e) => { duelIdxA = Number(e.target.value); renderDuelModal(); });
+    document.getElementById("duelSelB").addEventListener("change", (e) => { duelIdxB = Number(e.target.value); renderDuelModal(); });
+  }
+
+  function openDuelModal() {
+    clearTimeout(autoTimer);
+    renderDuelModal();
+    duelModal.classList.add("open");
+  }
+
+  // Build chrome
+  document.getElementById("topbar").style.display = "flex";
+  document.getElementById("bottomNav").style.display = "flex";
+
+  const progEl = document.getElementById("progress");
+  progEl.innerHTML = slides.map(() => `<div class="p-seg"><div class="p-fill"></div></div>`).join("");
+
+  const jumpEl = document.getElementById("jumpRow");
+  jumpEl.innerHTML = chapterStarts.map((c, ci) => `<button class="jump-pill" data-idx="${c.idx}" data-ci="${ci}" type="button">${esc(c.label)}</button>`).join("");
+  jumpEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".jump-pill");
+    if (!btn) return;
+    e.stopPropagation();
+    goTo(Number(btn.dataset.idx));
+  });
+
+  // -------------------------------------------------------------------------
+  // Web Audio API Synthesizer (0 KB external files: synthwave groove + SFX + toilet flush!)
+  // -------------------------------------------------------------------------
+  const SFX = (() => {
+    let ctx = null;
+    let master = null;
+    let musicGain = null;
+    let enabled = true;
+    let unlocked = false;
+    let beatTimer = null;
+    let stepIdx = 0;
+    let noiseBuf = null;
+
+    const BPM = 112;
+    const STEP_MS = (60 / BPM / 2) * 1000; // eighth notes (~268ms)
+    // Fm -> Db -> Ab -> Eb chill-hype Spotify Wrapped progression
+    const BASS = [87.31, 87.31, 87.31, 103.83, 69.30, 69.30, 69.30, 87.31, 103.83, 103.83, 103.83, 116.54, 77.78, 77.78, 92.50, 77.78];
+    const ARP  = [349.23, 415.30, 523.25, 698.46, 277.18, 349.23, 415.30, 554.37, 415.30, 523.25, 622.25, 830.61, 311.13, 392.00, 466.16, 622.25];
+
+    function ensureNoise(ac) {
+      if (noiseBuf) return noiseBuf;
+      const len = ac.sampleRate * 3;
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      noiseBuf = buf;
+      return buf;
+    }
+
+    function initCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!ctx) {
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = enabled ? 0.85 : 0.0;
+        master.connect(ctx.destination);
+        musicGain = ctx.createGain();
+        musicGain.gain.value = 0.22;
+        musicGain.connect(master);
+        ensureNoise(ctx);
+      }
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      return true;
+    }
+
+    function playKick(t) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(125, t);
+      o.frequency.exponentialRampToValueAtTime(38, t + 0.11);
+      g.gain.setValueAtTime(0.42, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(g); g.connect(musicGain);
+      o.start(t); o.stop(t + 0.15);
+    }
+
+    function playHat(t, accent) {
+      const src = ctx.createBufferSource();
+      src.buffer = ensureNoise(ctx);
+      const f = ctx.createBiquadFilter();
+      f.type = "highpass"; f.frequency.value = 7500;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(accent ? 0.08 : 0.04, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+      src.connect(f); f.connect(g); g.connect(musicGain);
+      src.start(t); src.stop(t + 0.05);
+    }
+
+    function playBass(t, freq) {
+      const o = ctx.createOscillator();
+      const f = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      o.type = "sawtooth"; o.frequency.value = freq;
+      f.type = "lowpass"; f.frequency.setValueAtTime(420, t); f.frequency.exponentialRampToValueAtTime(170, t + 0.22);
+      g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      o.connect(f); f.connect(g); g.connect(musicGain);
+      o.start(t); o.stop(t + 0.25);
+    }
+
+    function playArp(t, freq) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "triangle"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.11, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      o.connect(g); g.connect(musicGain);
+      o.start(t); o.stop(t + 0.24);
+    }
+
+    function startLoop() {
+      if (beatTimer) return;
+      beatTimer = setInterval(() => {
+        if (!ctx || !enabled || ctx.state !== "running" || document.hidden) return;
+        const t = ctx.currentTime + 0.02;
+        const s = stepIdx % 16;
+        if (s % 4 === 0) playKick(t);
+        if (s % 2 === 1) playHat(t, s % 4 === 3);
+        if (s % 2 === 0) playBass(t, BASS[s]);
+        playArp(t, ARP[s]);
+        stepIdx++;
+      }, STEP_MS);
+    }
+
+    function unlock() {
+      if (!initCtx()) return;
+      if (!unlocked) {
+        unlocked = true;
+        const hintEl = document.querySelector(".hint");
+        if (hintEl) hintEl.textContent = "← Tap gauche / droite • Maintenir pour pause →";
+      }
+      if (enabled) startLoop();
+    }
+
+    function toggle() {
+      enabled = !enabled;
+      const btn = document.getElementById("soundBtn");
+      if (btn) btn.textContent = enabled ? "🔊" : "🔇";
+      if (enabled) {
+        unlock();
+        if (master && ctx) master.gain.setTargetAtTime(0.85, ctx.currentTime, 0.04);
+      } else if (master && ctx) {
+        master.gain.setTargetAtTime(0.0, ctx.currentTime, 0.04);
+      }
+    }
+
+    function whoosh() {
+      if (!ctx || !enabled || ctx.state !== "running") return;
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(320, t);
+      o.frequency.exponentialRampToValueAtTime(640, t + 0.055);
+      g.gain.setValueAtTime(0.05, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t + 0.065);
+    }
+
+    function quizOk() {
+      unlock();
+      if (!ctx || !enabled) return;
+      const t = ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "triangle"; o.frequency.value = freq;
+        const st = t + i * 0.075;
+        g.gain.setValueAtTime(0.18, st);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.24);
+        o.connect(g); g.connect(master);
+        o.start(st); o.stop(st + 0.25);
+      });
+    }
+
+    function quizBad() {
+      unlock();
+      if (!ctx || !enabled) return;
+      const t = ctx.currentTime;
+      [311.13, 293.66, 277.18, 246.94].forEach((freq, i) => {
+        const o = ctx.createOscillator();
+        const f = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        o.type = "sawtooth";
+        const st = t + i * 0.16;
+        const dur = i === 3 ? 0.36 : 0.14;
+        o.frequency.setValueAtTime(freq, st);
+        if (i === 3) o.frequency.linearRampToValueAtTime(freq * 0.92, st + dur);
+        f.type = "lowpass"; f.frequency.value = 950;
+        g.gain.setValueAtTime(0.14, st);
+        g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+        o.connect(f); f.connect(g); g.connect(master);
+        o.start(st); o.stop(st + dur + 0.02);
+      });
+    }
+
+    function toiletFlush(startOffset = 0.0) {
+      if (!ctx || !enabled) return;
+      const t = ctx.currentTime + startOffset;
+
+      // 1. Handle clank
+      const clank = ctx.createBufferSource();
+      clank.buffer = ensureNoise(ctx);
+      const cf = ctx.createBiquadFilter();
+      cf.type = "bandpass"; cf.frequency.value = 1900; cf.Q.value = 8;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.32, t);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      clank.connect(cf); cf.connect(cg); cg.connect(master);
+      clank.start(t); clank.stop(t + 0.06);
+
+      // 2. Main swirling water vortex rush (bandpass sweep up -> LFO swirl -> glou-glou drop)
+      const rush = ctx.createBufferSource();
+      rush.buffer = ensureNoise(ctx);
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.Q.value = 2.6;
+      bp.frequency.setValueAtTime(380, t + 0.04);
+      bp.frequency.exponentialRampToValueAtTime(1450, t + 0.55);
+      bp.frequency.exponentialRampToValueAtTime(880, t + 1.35);
+      bp.frequency.exponentialRampToValueAtTime(210, t + 2.05);
+
+      // Subtle LFO swirl modulation on filter frequency
+      const lfo = ctx.createOscillator();
+      const lfoGain = ctx.createGain();
+      lfo.frequency.setValueAtTime(5.5, t + 0.3);
+      lfo.frequency.linearRampToValueAtTime(9.0, t + 1.9);
+      lfoGain.gain.value = 140;
+      lfo.connect(lfoGain); lfoGain.connect(bp.frequency);
+
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0.001, t + 0.04);
+      rg.gain.linearRampToValueAtTime(0.46, t + 0.32);
+      rg.gain.setValueAtTime(0.42, t + 1.25);
+      rg.gain.exponentialRampToValueAtTime(0.001, t + 2.15);
+
+      rush.connect(bp); bp.connect(rg); rg.connect(master);
+      rush.start(t + 0.04); rush.stop(t + 2.2);
+      lfo.start(t + 0.04); lfo.stop(t + 2.2);
+
+      // 3. Pipe sub-rumble
+      const sub = ctx.createBufferSource();
+      sub.buffer = ensureNoise(ctx);
+      const lp = ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(220, t + 0.06);
+      lp.frequency.exponentialRampToValueAtTime(85, t + 1.95);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.001, t + 0.06);
+      sg.gain.linearRampToValueAtTime(0.38, t + 0.4);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 2.0);
+      sub.connect(lp); lp.connect(sg); sg.connect(master);
+      sub.start(t + 0.06); sub.stop(t + 2.05);
+
+      // 4. Tank refill soft high hiss
+      const hiss = ctx.createBufferSource();
+      hiss.buffer = ensureNoise(ctx);
+      const hp = ctx.createBiquadFilter();
+      hp.type = "bandpass"; hp.frequency.value = 3800; hp.Q.value = 1.4;
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(0.001, t + 1.5);
+      hg.gain.linearRampToValueAtTime(0.09, t + 1.85);
+      hg.gain.exponentialRampToValueAtTime(0.001, t + 2.85);
+      hiss.connect(hp); hp.connect(hg); hg.connect(master);
+      hiss.start(t + 1.5); hiss.stop(t + 2.9);
+    }
+
+    function drumroll() {
+      if (!ctx || !enabled || ctx.state !== "running") return;
+      const t = ctx.currentTime;
+      // 1.3s accelerating snare roll build-up
+      const hits = 18;
+      for (let i = 0; i < hits; i++) {
+        const frac = i / hits;
+        const st = t + Math.pow(frac, 1.35) * 1.25;
+        const src = ctx.createBufferSource();
+        src.buffer = ensureNoise(ctx);
+        const f = ctx.createBiquadFilter();
+        f.type = "bandpass"; f.frequency.value = 1400 + frac * 1100; f.Q.value = 2.0;
+        const g = ctx.createGain();
+        const amp = 0.04 + frac * 0.16;
+        g.gain.setValueAtTime(amp, st);
+        g.gain.exponentialRampToValueAtTime(0.001, st + 0.055);
+        src.connect(f); f.connect(g); g.connect(master);
+        src.start(st); src.stop(st + 0.06);
+      }
+    }
+
+    function podiumCelebration() {
+      if (!ctx || !enabled || ctx.state !== "running") return;
+      const t = ctx.currentTime;
+      // Duck background music briefly for the grand moment
+      musicGain.gain.setTargetAtTime(0.06, t, 0.08);
+      musicGain.gain.setTargetAtTime(0.22, t + 3.2, 0.4);
+
+      // Triumphant brass-like fanfare (C5 -> G5 -> C6 chord)
+      const notes = [
+        [523.25, 0.00, 0.14],
+        [659.25, 0.12, 0.14],
+        [783.99, 0.24, 0.16],
+        [1046.5, 0.38, 0.65],
+        [783.99, 0.38, 0.65],
+        [523.25, 0.38, 0.65],
+      ];
+      notes.forEach(([freq, off, dur]) => {
+        const o = ctx.createOscillator();
+        const f = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        o.type = "sawtooth"; o.frequency.value = freq;
+        f.type = "lowpass"; f.frequency.value = 2200;
+        const st = t + off;
+        g.gain.setValueAtTime(0.001, st);
+        g.gain.linearRampToValueAtTime(0.11, st + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+        o.connect(f); f.connect(g); g.connect(master);
+        o.start(st); o.stop(st + dur + 0.03);
+      });
+
+      // Iconic Toilet Flush right as the confetti rains down!
+      toiletFlush(0.55);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!ctx || !master) return;
+      if (document.hidden) master.gain.setTargetAtTime(0.0, ctx.currentTime, 0.05);
+      else if (enabled) master.gain.setTargetAtTime(0.85, ctx.currentTime, 0.08);
+    });
+
+    function enableAndStart() {
+      enabled = true;
+      const btn = document.getElementById("soundBtn");
+      if (btn) btn.textContent = "🔊";
+      unlock();
+      if (master && ctx) master.gain.setTargetAtTime(0.85, ctx.currentTime, 0.04);
+    }
+
+    function mute() {
+      enabled = false;
+      const btn = document.getElementById("soundBtn");
+      if (btn) btn.textContent = "🔇";
+      if (master && ctx) master.gain.setTargetAtTime(0.0, ctx.currentTime, 0.04);
+    }
+
+    return { unlock, toggle, enableAndStart, mute, whoosh, drumroll, quizOk, quizBad, podiumCelebration, isUnlocked: () => unlocked };
+  })();
+
+  const soundBtn = document.getElementById("soundBtn");
+  soundBtn.addEventListener("click", (e) => { e.stopPropagation(); SFX.toggle(); });
+
+  // Confetti engine
+  let confettiTimer = null;
+  function launchConfetti() {
+    const canvas = document.getElementById("confetti");
+    const rect = document.getElementById("app").getBoundingClientRect();
+    canvas.width = rect.width; canvas.height = rect.height;
+    const ctx = canvas.getContext("2d");
+    const colors = ["#ffd43b", "#1ed760", "#ff2e93", "#00e5ff", "#ff731d", "#ffffff"];
+    const parts = Array.from({ length: 85 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 200,
+      vx: (Math.random() - 0.5) * 3.2,
+      vy: 2.2 + Math.random() * 3.8,
+      sz: 5 + Math.random() * 6,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.2,
+      col: colors[Math.floor(Math.random() * colors.length)],
+    }));
+    let frames = 0;
+    clearInterval(confettiTimer);
+    confettiTimer = setInterval(() => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      frames++;
+      parts.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.rot += p.vrot;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.col; ctx.fillRect(-p.sz / 2, -p.sz / 2, p.sz, p.sz * 0.6);
+        ctx.restore();
+      });
+      if (frames > 170) { clearInterval(confettiTimer); ctx.clearRect(0, 0, canvas.width, canvas.height); }
+    }, 16);
+  }
+
+  function animateCounters() {
+    document.querySelectorAll(".countup").forEach(el => {
+      const target = Number(el.dataset.target || 0);
+      const start = performance.now();
+      const dur = 750;
+      function step(now) {
+        const t = Math.min(1, (now - start) / dur);
+        const eased = 1 - Math.pow(1 - t, 3);
+        el.textContent = Math.round(target * eased).toLocaleString("fr-FR");
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  let cur = 0;
+  let paused = false;
+  let autoTimer = null;
+
+  function applyTheme(t) {
+    const r = document.documentElement.style;
+    r.setProperty("--bg", t.bg);
+    r.setProperty("--p", t.p);
+    r.setProperty("--s", t.s);
+    r.setProperty("--soft", t.soft);
+  }
+
+  const revealedChapters = new Set();
+
+  function updateChapterPills() {
+    let activeCi = 0;
+    chapterStarts.forEach((c, ci) => {
+      if (cur >= c.idx) activeCi = ci;
+      if (c.revealAt !== undefined && cur >= c.revealAt) revealedChapters.add(ci);
+    });
+    jumpEl.querySelectorAll(".jump-pill").forEach((b, ci) => {
+      const c = chapterStarts[ci];
+      if (c.revealLabel && revealedChapters.has(ci)) {
+        b.textContent = c.revealLabel;
+      }
+      b.classList.toggle("active", ci === activeCi);
+      if (ci === activeCi) {
+        const targetLeft = b.offsetLeft - (jumpEl.clientWidth - b.offsetWidth) / 2;
+        jumpEl.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+      }
+    });
+  }
+
+  function scheduleNext() {
+    clearTimeout(autoTimer);
+    if (paused || slides[cur].interactive || cur >= slides.length - 1) return;
+    autoTimer = setTimeout(() => goTo(cur + 1), slides[cur].dur);
+  }
+
+  function goTo(index) {
+    cur = Math.max(0, Math.min(slides.length - 1, index));
+    const s = slides[cur];
+    applyTheme(s.theme);
+    document.getElementById("badge").textContent = s.badge;
+
+    const segs = progEl.querySelectorAll(".p-seg");
+    segs.forEach((seg, i) => {
+      seg.className = "p-seg" + (i < cur ? " done" : "");
+      seg.style.setProperty("--dur", `${s.dur}ms`);
+    });
+    // Force reflow so active progress bar animates cleanly
+    void progEl.offsetWidth;
+    if (!paused && !s.interactive && cur < slides.length - 1) {
+      segs[cur].classList.add("active");
+    } else {
+      segs[cur].classList.add("done");
+    }
+
+    const stage = document.getElementById("stage");
+    stage.classList.toggle("stage-full", Boolean(s.fullHeight));
+    stage.innerHTML = `<div class="slide-enter${s.fullHeight ? " slide-full" : ""}">${s.html()}</div>`;
+    if (s.onMount) s.onMount();
+    animateCounters();
+    updateChapterPills();
+    if (s.confetti) { launchConfetti(); SFX.podiumCelebration(); }
+    else if (s.drumroll) { SFX.drumroll(); }
+    else if (index > 0) { SFX.whoosh(); }
+    scheduleNext();
+  }
+
+  const pauseBtn = document.getElementById("pauseBtn");
+  function togglePause() {
+    paused = !paused;
+    pauseBtn.textContent = paused ? "▶" : "⏸";
+    if (paused) {
+      clearTimeout(autoTimer);
+      const seg = progEl.querySelectorAll(".p-seg")[cur];
+      if (seg) { seg.classList.remove("active"); seg.classList.add("done"); }
+    } else {
+      scheduleNext();
+    }
+  }
+  pauseBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePause(); });
+
+  // Unified tap & hold-to-pause navigation on #app (yields cleanly to buttons/selects/modals)
+  let holdTimer = null;
+  let held = false;
+  const appEl = document.getElementById("app");
+  appEl.addEventListener("pointerdown", (e) => {
+    SFX.unlock();
+    if (e.target.closest("button, select, .no-tap, #duelModal, .bottom-nav, .top-bar")) return;
+    held = false;
+    holdTimer = setTimeout(() => { held = true; if (!paused) togglePause(); }, 220);
+  });
+  appEl.addEventListener("pointerup", (e) => {
+    if (e.target.closest("button, select, .no-tap, #duelModal, .bottom-nav, .top-bar")) return;
+    clearTimeout(holdTimer);
+    if (held) { if (paused) togglePause(); return; }
+    const rect = appEl.getBoundingClientRect();
+    const relX = (e.clientX - rect.left) / rect.width;
+    goTo(cur + (relX < 0.32 ? -1 : 1));
+  });
+  appEl.addEventListener("pointercancel", () => clearTimeout(holdTimer));
+
+  // Keyboard support for desktop preview
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); goTo(cur + 1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); goTo(cur - 1); }
+    if (e.key.toLowerCase() === "p") togglePause();
+  });
+
+  const hintStart = document.querySelector(".hint");
+  if (hintStart) hintStart.textContent = "🔊 Touche l'écran pour lancer le son • Tap gauche / droite";
+  goTo(0);
+})();
+</script>
+</body>
+</html>
